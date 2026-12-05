@@ -17,5 +17,5 @@ jobs:
         run: swift --version
       - name: Unit tests
         run: swift test
-      - name: Release build
-        run: swift build -c release --product Spill
+      - name: Universal release build
+        run: swift build -c release --product Spill --arch arm64 --arch x86_64
