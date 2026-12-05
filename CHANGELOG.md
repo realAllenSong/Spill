@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 (2026-12-05)
 
 - **One decision for every situation.** Launch, wake, a display coming or going, an app restarting and the slow timer all ask the same question, "what does the menu bar need now", answered by one function with no access to the system. The same menu bar and the same choices always give the same result, whatever happened first. 14 scenario tests cover it. A release checklist for a real Mac is in [TESTING.md](TESTING.md).
 
