@@ -110,9 +110,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1200))
+            // At launch the icon also moves into the last slot before the notch even when it is in view.
             await self.placeIconIfNeeded()
-            await self.restoreTucked()
-            self.lastVisibleKeys = Set(Enumerator.items().filter { $0.state == .visible }.map(\.key))
+            await self.reconcile()
         }
 
         // Things that rearrange the menu bar behind Spill's back: displays coming and going (lid, monitor),
@@ -222,34 +222,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Brings back what the user tucked in an earlier session (the divider is gone when Spill is not running).
-    private func restoreTucked() async {
-        let stored = library.store.all
-        guard stored.values.contains(where: { $0 != .menuBar }), AXIsProcessTrusted() else { return }
-        library.refresh()
-        let notched = ItemDriver.menuBarIsNotched()
-        let toTuck = library.entries.filter { $0.item.state == .visible && !$0.item.isImmovable && Arrangement.keptOut(stored[$0.item.key], notched: notched) }
-        // Nothing in view to tuck, but the divider is missing or open while items are meant to be tucked (Spill
-        // started on an external display and the Mac is back on the notch): those items only happen to be out
-        // of sight under the notch or the app menus, so the divider still has to close over them.
-        guard !toTuck.isEmpty || dividerOwed(stored: stored, notched: notched, items: library.entries.map(\.item)) else { return }
+    /// Tucks the given items in view and closes the divider over everything meant to be tucked.
+    private func tuck(_ ids: [CGWindowID]) async {
         guard await prepareDivider() else {
             NSLog("Spill: could not place the divider; items stay where they are")
             lastRestoreFailure = Date()
             await abandonDivider()
             return
         }
-        for entry in toTuck { _ = await ItemDriver.shared.tuck(windowID: entry.id) }
+        for id in ids { _ = await ItemDriver.shared.tuck(windowID: id) }
         if await closeDividerSafely() { lastRestoreFailure = nil } else { lastRestoreFailure = Date() }
-        library.refresh()
     }
 
-    /// True when some movable item is meant to be tucked but no closed divider holds it back.
-    private func dividerOwed(stored: [String: Placement], notched: Bool, items: [MenuBarItem]) -> Bool {
-        let tucked = items.filter { !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }
-        guard !tucked.isEmpty else { return false }
-        guard let divider, !divider.isOpen else { return true }
-        return ItemDriver.shared.dividerMissesTuckedItems(tucked: Set(tucked.map(\.windowID)))
+    private func currentDivider() -> Reconcile.Divider {
+        guard let divider, let id = divider.windowID, let f = ItemDriver.frame(of: id) else { return .missing }
+        return divider.isOpen ? .open(f) : .closed(f)
+    }
+
+    private func look(_ items: [MenuBarItem]) -> Reconcile.Look {
+        Reconcile.Look(items: items, stored: library.store.all, notched: ItemDriver.menuBarIsNotched(),
+                       divider: currentDivider(), iconVisible: iconIsVisible(), lastVisible: lastVisibleKeys)
     }
 
     // MARK: - Keeping things right
@@ -261,58 +253,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    /// Puts things right after the menu bar changed: the icon back in view, items the user keeps in the menu
-    /// bar back out from behind the divider (an app that restarts gets its item put at the far left, which is
-    /// behind the divider), and items the user tucked tucked again (an app that restarts shows its item anew).
+    /// Runs on every trigger (displays, wake, apps starting and quitting, the slow timer). A cheap look first
+    /// (window list only, a few ms); the full read and `reconcile` only when something moved or is out of place.
     private func healthCheck() async {
         guard AXIsProcessTrusted(), !checking, library.moving.isEmpty, !ItemDriver.shared.hasTemporarilyShownItem,
               NSEvent.pressedMouseButtons == 0, !panel.isOpen else { return }
-        checking = true
-        defer { checking = false }
-
         // Spill's own picture taking turns on macOS's recording indicator for a few seconds, which shoves the
         // items next to the notch about; wait for it to go rather than chase it.
         if let shot = Library.lastCapture, Date().timeIntervalSince(shot) < 20 { return }
-
-        if !iconIsVisible() {
-            NSLog("Spill: the icon is out of view; putting it back next to the notch")
-            await placeIconIfNeeded()
-        }
-
-        // Cheap look first (window list only, a few ms): nothing moved since last time means nothing to do.
-        let displays = Enumerator.displays()
-        let quick = Enumerator.items(withLabels: false, displays: displays)
+        let quick = Enumerator.items(withLabels: false)
         let signature = quick.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
-        let stored = library.store.all
-        let notched = ItemDriver.menuBarIsNotched()
-        let owed = dividerOwed(stored: stored, notched: notched, items: quick)
-        if signature == lastSignature, !owed { return }
+        if signature == lastSignature, Reconcile.plan(look(quick)).isEmpty { return }
+        await reconcile()
+    }
+
+    /// Reads the menu bar, asks `Reconcile.plan` what it needs and does it. The one place that moves things on
+    /// its own, so the result depends on the menu bar and the user's choices, never on which event came first.
+    private func reconcile() async {
+        guard AXIsProcessTrusted(), !checking else { return }
+        checking = true
+        defer { checking = false }
+        let displays = Enumerator.displays()
         // The full read asks every app for its labels (about half a second): off the main thread.
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
         guard items.contains(where: { $0.state == .visible }) else { return }
-        if let divider, !divider.isOpen, let did = divider.windowID, let df = ItemDriver.frame(of: did) {
-            // Behind the divider but meant for the menu bar, and in the menu bar last time we looked: an app restarted.
-            let strays = items.filter { item in
-                // or set to Spill while the menu bar is on an external display, where Spill stands aside.
-                item.frame.maxX <= df.minX + 1 && !Arrangement.keptOut(stored[item.key], notched: notched)
-                    && (lastVisibleKeys.contains(item.key) || stored[item.key] == .spill)
+        for step in Reconcile.plan(look(items)) {
+            switch step {
+            case .placeIcon:
+                NSLog("Spill: the icon is out of view; putting it back next to the notch")
+                await placeIconIfNeeded()
+            case .untuck(let id):
+                let name = items.first { $0.windowID == id }?.displayName ?? "\(id)"
+                NSLog("Spill: %@ is behind the divider but belongs in the menu bar; bringing it back", name)
+                _ = await ItemDriver.shared.untuck(windowID: id)
+            case .tuck(let ids):
+                // A tuck that just failed is not retried for 20 seconds, so a menu bar Spill cannot fix is not shaken every 8.
+                if let failed = lastRestoreFailure, Date().timeIntervalSince(failed) < 20 { continue }
+                NSLog(ids.isEmpty ? "Spill: items meant to be tucked are not behind a closed divider; closing it"
+                                  : "Spill: tucking %d item(s) that are in view", ids.count)
+                await tuck(ids)
             }
-            for item in strays {
-                NSLog("Spill: %@ came back behind the divider; returning it to the menu bar", item.displayName)
-                _ = await ItemDriver.shared.untuck(windowID: item.windowID)
-            }
-        }
-
-        // Meant to be tucked but in view (its app restarted, or a display change brought it back).
-        let loose = items.contains { $0.state == .visible && !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }
-        let backedOff = lastRestoreFailure.map { Date().timeIntervalSince($0) < 20 } ?? false
-        if loose || owed, !backedOff {
-            NSLog(loose ? "Spill: an item meant to be tucked is in view; tucking it again"
-                        : "Spill: items are meant to be tucked but the divider is not closed; closing it")
-            checking = false
-            await restoreTucked()
-            checking = true
         }
         let after = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         lastVisibleKeys = Set(after.filter { $0.state == .visible }.map(\.key))

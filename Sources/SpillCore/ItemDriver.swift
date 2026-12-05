@@ -246,12 +246,6 @@ public final class ItemDriver {
         }
     }
 
-    /// Whether a closed divider leaves an item meant to be tucked on its right.
-    public func dividerMissesTuckedItems(tucked: Set<CGWindowID>) -> Bool {
-        guard let did = divider?.windowID, let f = Self.frame(of: did) else { return false }
-        return Self.tuckedRightOf(f, tucked: tucked) != nil
-    }
-
     private func dividerIsSafeQuietly(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> Bool {
         let saved = log
         log = { _ in }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **One decision for every situation.** Launch, wake, a display coming or going, an app restarting and the slow timer all ask the same question, "what does the menu bar need now", answered by one function with no access to the system. The same menu bar and the same choices always give the same result, whatever happened first. 14 scenario tests cover it. A release checklist for a real Mac is in [TESTING.md](TESTING.md).
+
 ## 0.2.3 (2026-12-02)
 
 - **Fewer pictures, a quieter menu bar.** Spill no longer captures in the background. While the panel is open its items are retaken once a second, so a temperature keeps moving there. Before, a temperature item made Spill capture every minute or two, which lit the recording indicator each time and could push Spill's icon under the notch.
