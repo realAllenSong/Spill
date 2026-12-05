@@ -16,7 +16,9 @@ cask "spill" do
     strategy :github_latest
   end
 
-  # The release zip is a universal arm64/x86_64 build.
+  # The zip is built with scripts/build-app.sh, which builds for the Mac it runs on.
+  # Remove this line if the release zip becomes universal.
+  depends_on arch: :arm64
   depends_on macos: :sequoia
 
   app "Spill.app"

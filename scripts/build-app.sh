@@ -4,12 +4,11 @@
 #   ~/.rosetta/bin/rosetta guard run --max-gb 6 --timeout 1800 -- scripts/build-app.sh
 set -eu
 cd "$(dirname "$0")/.."
-swift build -c release --product Spill --arch arm64 --arch x86_64
-BIN_DIR="$(swift build -c release --product Spill --arch arm64 --arch x86_64 --show-bin-path)"
+swift build -c release --product Spill
 APP=build/Spill.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/Spill" "$APP/Contents/MacOS/Spill"
+cp .build/release/Spill "$APP/Contents/MacOS/Spill"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
