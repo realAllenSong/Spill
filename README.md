@@ -21,6 +21,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="GPL-3.0 License" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%2015%2B-brightgreen" alt="Platform: macOS 15 or later" />
   <a href="https://github.com/realAllenSong/Spill/releases/latest"><img src="https://img.shields.io/github/v/release/realAllenSong/Spill?color=orange" alt="Latest release" /></a>
+  <a href="https://github.com/realAllenSong/Spill/releases"><img src="https://img.shields.io/github/downloads/realAllenSong/Spill/total?color=blue" alt="Downloads" /></a>
   <img src="https://img.shields.io/badge/Swift-6-F05138" alt="Swift 6" />
 </p>
 
