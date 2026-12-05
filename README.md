@@ -85,7 +85,7 @@ brew install --cask realallensong/tap/spill
 
 Or download `Spill-<version>.zip` from [Releases](https://github.com/realAllenSong/Spill/releases/latest), unzip it, move **Spill.app** to your Applications folder and open it. The app is signed with a Developer ID and notarized by Apple.
 
-Requirements: macOS 15 (Sequoia) or later. The app is universal: Apple silicon and Intel.
+Requirements: macOS 15 (Sequoia) or later, Apple silicon.
 
 ## First run
 
@@ -144,7 +144,7 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 - **No room, no move.** If the menu bar is so full that nothing fits right of the notch, Spill presses the item where it is and its menu may open under the notch.
 - **Accessibility is required.** Without it Spill can list items but not move or open them.
 - **The recording indicator.** With Screen Recording allowed, macOS shows its purple indicator for about 10 seconds when Spill takes pictures: at launch, and while the panel is open.
-- **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested. The release build is universal, but Intel Macs are untested (the Intel half runs under Rosetta 2 on Apple silicon).
+- **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested. The release build is Apple silicon only.
 - **One manager at a time.** Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.
 
 ## Compared with other tools

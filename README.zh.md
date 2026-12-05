@@ -85,7 +85,7 @@ brew install --cask realallensong/tap/spill
 
 或者从 [Releases](https://github.com/realAllenSong/Spill/releases/latest) 下载 `Spill-<版本>.zip`，解压后把 **Spill.app** 拖进「应用程序」再打开。应用用 Developer ID 签名，并经过 Apple 公证。
 
-系统要求：macOS 15（Sequoia）及以上。应用是通用版，Apple 芯片和 Intel 都能装。
+系统要求：macOS 15（Sequoia）及以上，Apple 芯片。
 
 ## 第一次使用
 
@@ -144,7 +144,7 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 - **没地方就挪不了。** 菜单栏满到刘海右边一格都没有时，Spill 只能原地按下这个图标，菜单可能会在刘海下面打开。
 - **必须给辅助功能权限。** 没有它，Spill 只能列出图标，不能移动和打开。
 - **录屏指示器。** 允许录屏后，Spill 拍图标图片时 macOS 会亮约 10 秒的紫色指示器：启动时一次，以及面板开着的时候。
-- **只在一台机器上测过。** 构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没测过。发布版是通用版，但没在 Intel Mac 上测过（Intel 那一半在 Apple 芯片上用 Rosetta 2 跑过）。
+- **只在一台机器上测过。** 构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没测过。发布版只支持 Apple 芯片。
 - **一次只用一个管理工具。** 不要和 Bartender、Ice、Thaw、Hidden Bar 同时运行。
 
 ## 和其他工具比

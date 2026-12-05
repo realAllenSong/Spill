@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Universal app.** The release runs on Intel Macs as well as Apple silicon, and the Homebrew cask no longer requires Apple silicon. Intel is untested on real hardware. Thanks to @NginxL (#4).
-
 ## 0.2.3 (2026-12-02)
 
 - **Fewer pictures, a quieter menu bar.** Spill no longer captures in the background. While the panel is open its items are retaken once a second, so a temperature keeps moving there. Before, a temperature item made Spill capture every minute or two, which lit the recording indicator each time and could push Spill's icon under the notch.
