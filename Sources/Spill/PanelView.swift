@@ -94,6 +94,7 @@ struct ClickCatcher: NSViewRepresentable {
         required init?(coder: NSCoder) { fatalError() }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
+            NSLog("Spill: mouse down on a tile")
             start = NSEvent.mouseLocation
             dragged = false
         }
@@ -383,6 +384,7 @@ final class PanelWindow: NSPanel {
         let size = view.fittingSize
         contentView = view
         setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        NSLog("Spill: panel at %@ on a screen %@", NSStringFromRect(frame), NSStringFromRect(screen.frame))
         // A fresh read can add or drop tiles: keep the top edge where it is and follow the new height.
         watch = library.objectWillChange.receive(on: RunLoop.main).sink { [weak self, weak view] _ in
             DispatchQueue.main.async {

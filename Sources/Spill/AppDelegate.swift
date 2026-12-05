@@ -355,7 +355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func globalClick(_ event: NSEvent) {
         let p = NSEvent.mouseLocation
         if panel.isOpen {
-            if !panel.frame.contains(p) { NSLog("Spill: click outside the panel; closing it"); dismiss() }
+            if !panel.frame.contains(p) { NSLog("Spill: click at %.0f,%.0f is outside the panel %@; closing it", p.x, p.y, NSStringFromRect(panel.frame)); dismiss() }
             return
         }
         guard UserDefaults.standard.object(forKey: "clickNotch") as? Bool ?? true, event.type == .leftMouseDown else { return }
