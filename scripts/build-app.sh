@@ -12,17 +12,20 @@ cp .build/release/Spill "$APP/Contents/MacOS/Spill"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
-# Day to day: an Apple Development certificate (stable designated requirement). SPILL_RELEASE=1 (see
-# scripts/package.sh) uses Developer ID instead. Falls back to ad-hoc when there is neither.
-KIND="Apple Development"
-[ "${SPILL_RELEASE:-0}" = "1" ] && KIND="Developer ID Application"
-IDENTITY="${SPILL_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' -v kind="$KIND" 'index($0, kind){print $2; exit}')}"
+# Sign with the Developer ID that releases use whenever it is installed, also day to day: macOS ties the
+# Accessibility and Screen Recording grants to the signature, so a build installed in /Applications must carry
+# the same one as the releases, or the grants stop matching when either replaces the other. Without a
+# Developer ID, an Apple Development certificate (stable too); without either, ad-hoc. SPILL_RELEASE=1 (see
+# scripts/package.sh) insists on Developer ID.
+find_identity() { security find-identity -v -p codesigning 2>/dev/null | awk -F'"' -v kind="$1" 'index($0, kind){print $2; exit}'; }
+IDENTITY="${SPILL_SIGN_IDENTITY:-$(find_identity "Developer ID Application")}"
+[ -z "$IDENTITY" ] && [ "${SPILL_RELEASE:-0}" != "1" ] && IDENTITY="$(find_identity "Apple Development")"
 if [ -n "$IDENTITY" ]; then
-  # Notarization needs the hardened runtime and a secure timestamp.
-  case "$IDENTITY" in "Developer ID Application:"*) TS="--timestamp" ;; *) TS="--timestamp=none" ;; esac
+  # Notarization needs the hardened runtime and a secure timestamp; day-to-day builds skip the timestamp.
+  TS="--timestamp=none"; [ "${SPILL_RELEASE:-0}" = "1" ] && TS="--timestamp"
   codesign --force --options runtime $TS --sign "$IDENTITY" "$APP"
 else
-  echo "warning: no Apple Development identity; ad-hoc signing (permissions reset on every rebuild)" >&2
+  echo "warning: no Developer ID or Apple Development identity; ad-hoc signing (permissions reset on every rebuild)" >&2
   codesign --force --sign - "$APP"
 fi
 codesign --verify --verbose=1 "$APP"
