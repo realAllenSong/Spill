@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 (2026-12-05)
+
+- **The panel always shows up.** After hours of use, clicking the notch could open nothing: macOS had stopped drawing the one window the panel kept reusing, and every click closed it again. The panel now opens in a new window each time, and if that window has not reached the screen a moment later, Spill opens it again in another.
+
 ## 0.2.4 (2026-12-05)
 
 - **One decision for every situation.** Launch, wake, a display coming or going, an app restarting and the slow timer all ask the same question, "what does the menu bar need now", answered by one function with no access to the system. The same menu bar and the same choices always give the same result, whatever happened first. 14 scenario tests cover it. A release checklist for a real Mac is in [TESTING.md](TESTING.md).
