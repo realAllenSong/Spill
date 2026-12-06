@@ -6,7 +6,8 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var divider: Divider?
-    private let panel = PanelWindow()
+    /// A fresh window every time the panel opens (see `show`).
+    private var panel = PanelWindow()
     private let library = Library()
     private var settingsWindow: SettingsWindow?
     private var hotkey: Hotkey?
@@ -44,7 +45,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let mods = (defaults.object(forKey: "hotkeyModifiers") as? Int).map(UInt32.init) ?? Hotkey.defaultModifiers
         hotkey = Hotkey(keyCode: code, modifiers: mods) { [weak self] in self?.toggle() }
 
-        panel.onDismiss = { [weak self] in self?.dismiss() }
         ItemDriver.shared.log = { NSLog("Spill: %@", $0) }
 
         // Clicking the notch opens the panel; clicking anywhere else closes it.
@@ -377,7 +377,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // under Spill's icon (an external monitor whose menu bar overflowed).
         let notch = screen.spillNotch
         let anchorX = anchor.screen == screen ? anchor.anchorX : nil
-        panel.show(library: library, anchorX: anchorX, notch: notch, on: screen,
+        present(on: screen, anchorX: anchorX, notch: notch, retry: true)
+        startLive()
+    }
+
+    /// Opens the panel in a new window. After hours of opening and closing, macOS was seen to stop drawing the one
+    /// window the panel always reused: AppKit took it as shown, the screen showed nothing, and every click closed
+    /// it. A new window each time costs nothing, and if the window still has not reached the screen a moment
+    /// later it is replaced once more.
+    private func present(on screen: NSScreen, anchorX: CGFloat?, notch: CGRect?, retry: Bool) {
+        if !panel.isOpen {
+            panel.orderOut(nil)
+            panel = PanelWindow()
+            panel.onDismiss = { [weak self] in self?.dismiss() }
+        }
+        let shown = panel
+        shown.show(library: library, anchorX: anchorX, notch: notch, on: screen,
                    pick: { [weak self] item, button in self?.pick(item, button: button) },
                    dragOut: { [weak self] item in
                        guard let self else { return }
@@ -388,7 +403,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                    close: { [weak self] in self?.dismiss() },
                    openSettings: { [weak self] in self?.dismiss(); self?.openSettings() },
                    fix: { [weak self] action in self?.fix(action) })
-        startLive()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak shown] in
+            guard let self, let shown, shown === self.panel, shown.isOpen, !shown.isOnScreenNow else { return }
+            NSLog("Spill: the panel window %d did not reach the screen%@", shown.windowNumber, retry ? "; opening it in a new one" : "")
+            guard retry else { return }
+            shown.orderOut(nil)
+            self.present(on: screen, anchorX: anchorX, notch: notch, retry: false)
+        }
     }
 
     // MARK: - Acting on an item

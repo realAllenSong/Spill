@@ -343,6 +343,14 @@ final class PanelWindow: NSPanel {
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// Whether the window server has the window on screen, which AppKit's `isVisible` does not always match.
+    var isOnScreenNow: Bool {
+        guard windowNumber > 0,
+              let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(windowNumber)) as? [[String: Any]]
+        else { return false }
+        return info.first?[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
     override func cancelOperation(_ sender: Any?) { onDismiss?() }
 
     /// AppKit pushes a window down out of the menu bar by default. The island must sit at the very top of the
