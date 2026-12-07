@@ -38,17 +38,15 @@ Everything stays on your Mac: no network access, no telemetry, no account.
 
 Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use System Settings, General, Language & Region, Applications.
 
-## What's in 0.2.0
+## What's new in 0.2.6
 
-The first public release.
+- **Siri no longer opens by itself, and the pointer no longer jumps.** Spill leaves macOS's own SystemUIServer items where they are, and waits for the pointer to rest before it moves anything.
+- **The panel always shows up** (0.2.5). After hours of use, a click on the notch could open nothing. The panel now opens in a new window each time.
+- **Simplified Chinese** (0.2.2), following the system language.
 
-- **The notch opens.** On a notched MacBook the panel grows out of the notch, the way an island would. On a display without a notch it drops from Spill's icon.
-- **Drag in, drag out.** Command-drag any menu bar item onto the notch: it opens to take it and closes again. Drag a tile out of the panel up into the menu bar to put it back.
-- **Stands aside on an external display.** Items set to Spill come back into the menu bar there and are tucked again on the built-in screen.
-- **Three states per item:** Menu bar, Spill (tucked, one click away) or Hidden (tucked and not listed).
-- **Small:** 29 MB of memory and 0.17% CPU at idle on the test machine. See [evals](evals/README.md).
+First public release (0.2.0): the notch opens, drag items in and out, three states per item, and Spill stands aside on an external display.
 
-Details in the [CHANGELOG](CHANGELOG.md).
+Every release: [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases).
 
 ## What it does
 
@@ -199,6 +197,6 @@ Spill follows the item-moving approach of [Ice](https://github.com/jordanbaird/I
 
 ## License
 
-GPL-3.0. You may use, change and share Spill; if you distribute a changed version, you share its source under the same licence. Contact: song@entropinia.com.
+GPL-3.0. You may use, change and share Spill; if you distribute a changed version, you share its source under the same licence. By sending a pull request you agree to the [Contributor License Agreement](CLA.md). Contact: song@entropinia.com.
 
 © realAllenSong

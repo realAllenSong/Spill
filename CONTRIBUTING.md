@@ -43,9 +43,14 @@ Open an issue with the bug report template and include:
 - Keep pull requests focused, with a short note on what changes and why.
 - Run `swift test` before you push.
 
-## License
+## License and contributor agreement
 
-Spill is licensed under the [GPL-3.0](LICENSE). By contributing you agree that your changes are released under the same license.
+Spill is licensed under the [GPL-3.0](LICENSE). Every contributor signs the [Contributor License Agreement](CLA.md) before their first pull request is merged. In short:
+
+- the contribution is your own original work, and you have the right to submit it;
+- you assign the copyright in your contribution to Zhiyuan Song (realAllenSong). Where an assignment is not possible, you grant Zhiyuan Song a perpetual, irrevocable, worldwide, royalty-free licence to use, modify, sublicense and relicense it.
+
+Your contribution is released to everyone under the GPL-3.0. To sign, post the comment the CLA bot asks for on your pull request; it covers all your later contributions too.
 
 ## Questions
 
