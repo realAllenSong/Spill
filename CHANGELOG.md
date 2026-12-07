@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6 (2026-12-06)
+
+- **Siri no longer opens by itself.** If an item owned by macOS's SystemUIServer (the one Siri's item belongs to) was set to Spill, every attempt to tuck it failed and was taken as a click on Siri. Spill now leaves SystemUIServer's items where they are.
+- **The pointer no longer jumps.** Moving an item puts the pointer back where it was when the move began, which was a jump if your hand was moving. Spill now waits for the pointer to rest before it moves anything.
+
 ## 0.2.5 (2026-12-05)
 
 - **The panel always shows up.** After hours of use, clicking the notch could open nothing: macOS had stopped drawing the one window the panel kept reusing, and every click closed it again. The panel now opens in a new window each time, and if that window has not reached the screen a moment later, Spill opens it again in another.
