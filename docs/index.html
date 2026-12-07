@@ -59,7 +59,7 @@
       {
         "@type": "Question",
         "name": "Does Spill work on a Mac without a notch?",
-        "acceptedAnswer": {"@type": "Answer", "text": "Yes. It works on any display where the menu bar is full. Items set to Spill are tucked away behind an invisible divider and listed in the panel the same way."}
+        "acceptedAnswer": {"@type": "Answer", "text": "Yes, on any display whose menu bar is full. Without a notch there is more room, so items set to Spill come back into the menu bar. Whatever the menu bar still cannot draw is listed in a panel that drops from Spill's icon."}
       },
       {
         "@type": "Question",
@@ -387,7 +387,7 @@
 
         <div class="states">
           <div class="st"><h3 data-i18n="s1.n">Menu bar</h3><p data-i18n="s1.p">The item stays in the menu bar.</p></div>
-          <div class="st"><h3>Spill</h3><p data-i18n="s2.p">The item is tucked away. One click on Spill's icon lists it in the panel.</p></div>
+          <div class="st"><h3>Spill</h3><p data-i18n="s2.p">On the notched screen the item is tucked away, and one click on the notch lists it. On an external display it stays in the menu bar.</p></div>
           <div class="st"><h3 data-i18n="s3.n">Hidden</h3><p data-i18n="s3.p">The item is tucked away and not listed in the panel either.</p></div>
         </div>
         <p class="note" data-i18n="what.note">You set the state of each item on the Items page of Settings. Clock and Control Center are locked in the menu bar by macOS. Besides Spill's icon, you can open the panel by clicking the notch or by pressing <kbd>Control-Option-Space</kbd>.</p>
@@ -439,7 +439,9 @@ ln -sf /Applications/Spill.app/Contents/MacOS/Spill ~/.local/bin/spill
 spill list [--json]                 <span class="c" data-i18n="cli.c1"># every menu bar item and its state</span>
 spill show                          <span class="c" data-i18n="cli.c2"># open the panel</span>
 spill settings                      <span class="c" data-i18n="cli.c3"># open Settings</span>
+spill login on|off|status           <span class="c" data-i18n="cli.c6"># open Spill at login</span>
 spill click &lt;id|name&gt; [--right]     <span class="c" data-i18n="cli.c4"># open an item's menu as if clicked</span>
+spill place &lt;id|name&gt; menubar|spill|hidden   <span class="c" data-i18n="cli.c7"># choose where an item lives</span>
 spill doctor [--json]               <span class="c" data-i18n="cli.c5"># permissions and other bar managers</span>
 spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark]</code></pre>
         <p class="note" data-i18n="cli.note"><code>spill render</code> draws Spill's own interface to a PNG without putting anything on screen; the picture at the top of this page was made that way. <code>list</code>, <code>doctor</code> and <code>render</code> report your terminal's permissions. <code>show</code>, <code>settings</code> and <code>click</code> are carried out by the running app. Coding agents can use it too: see the <a href="https://github.com/realAllenSong/Spill/blob/main/skill/SKILL.md" rel="noopener">agent skill</a>.</p>
@@ -480,7 +482,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         <p class="eyebrow"><i class="seal"></i><span data-i18n="faq.eyebrow">FAQ</span></p>
         <h2 id="faq-h" data-i18n="faq.h2">Questions people ask.</h2>
         <div class="faq">
-          <details><summary data-i18n="q1">Does Spill work on a Mac without a notch?</summary><p data-i18n="a1">Yes. It works on any display where the menu bar is full. Items set to Spill are tucked away behind an invisible divider and listed in the panel the same way.</p></details>
+          <details><summary data-i18n="q1">Does Spill work on a Mac without a notch?</summary><p data-i18n="a1">Yes, on any display whose menu bar is full. Without a notch there is more room, so items set to Spill come back into the menu bar. Whatever the menu bar still cannot draw is listed in a panel that drops from Spill's icon.</p></details>
           <details><summary data-i18n="q2">Does Spill send anything off my Mac?</summary><p data-i18n="a2">No. Spill is local only: it makes no network connections, sends no telemetry and has no account.</p></details>
           <details><summary data-i18n="q3">Why does Spill need Accessibility?</summary><p data-i18n="a3">Spill reads each item's name from the app's Accessibility menu bar entry (<code>AXExtrasMenuBar</code>) and uses Accessibility to open items. Screen Recording is optional: it lets Spill show each item's real picture instead of the app's icon. You grant both yourself in System Settings.</p></details>
           <details><summary data-i18n="q4">How is Spill different from Bartender, Ice and Thaw?</summary><p data-i18n="a4">Those are general menu bar managers. Spill does one job: it lists what the notch covers and opens it. It moves items with the same Command-drag mechanism that Ice and Thaw use, so do not run it alongside them.</p></details>
@@ -527,7 +529,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "sch.aria": "带刘海的菜单栏：Spill 的图标紧挨刘海，下方的面板列出三个被收起的图标。",
         "sch.cap": "示意图，不是截图。放得下的图标画在菜单栏里，放不下的在刘海下面。赤陶色的是 Spill 的图标，在刘海前的最后一格。",
         "s1.n": "Menu bar（菜单栏）", "s1.p": "图标留在菜单栏里。",
-        "s2.p": "图标被收起。点一下 Spill 的图标，就在面板里看到它。",
+        "s2.p": "在刘海屏上收起，点一下刘海就能看到；接外接屏时留在菜单栏里。",
         "s3.n": "Hidden（隐藏）", "s3.p": "图标被收起，面板里也不列出。",
         "what.note": "每个图标的状态，在设置的 Items 页里选。时钟和控制中心由 macOS 固定在菜单栏里。除了点 Spill 的图标，点一下刘海，或按 <kbd>Control-Option-Space</kbd>，也能打开面板。",
         "inst.eyebrow": "安装",
@@ -544,7 +546,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "cli.eyebrow": "命令行",
         "cli.h2": "应用本身就是命令行工具。",
         "cli.c1": "# 所有菜单栏图标和它们的状态", "cli.c2": "# 打开面板", "cli.c3": "# 打开设置",
-        "cli.c4": "# 像点击一样打开某个图标的菜单", "cli.c5": "# 权限，以及其他菜单栏管理工具",
+        "cli.c4": "# 像点击一样打开某个图标的菜单", "cli.c5": "# 权限，以及其他菜单栏管理工具", "cli.c6": "# 开机启动", "cli.c7": "# 决定图标放哪儿",
         "cli.note": "<code>spill render</code> 把 Spill 自己的界面画成 PNG，屏幕上什么也不会出现；本页顶部的图就是这样画出来的。<code>list</code>、<code>doctor</code>、<code>render</code> 报告的是你终端的权限。<code>show</code>、<code>settings</code>、<code>click</code> 由正在运行的 Spill 完成。编程用的 agent 也能用：见 <a href=\"https://github.com/realAllenSong/Spill/blob/main/skill/SKILL.md\" rel=\"noopener\">agent skill</a>。",
         "how.eyebrow": "原理",
         "how.h2": "窗口、辅助功能，和一次 Command 拖动。",
@@ -567,7 +569,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "lim.7": "只在本机运行。Spill 不建立网络连接，也不发送任何统计。",
         "faq.eyebrow": "常见问题",
         "faq.h2": "大家常问的几个问题。",
-        "q1": "没有刘海的 Mac 能用吗？", "a1": "能。菜单栏被占满的显示器上都能用。设为 Spill 的图标会被收起在一个看不见的分隔符后面，同样列在面板里。",
+        "q1": "没有刘海的 Mac 能用吗？", "a1": "能，只要菜单栏满了就有用。没有刘海地方更宽，设成 Spill 的图标会回到菜单栏；还是放不下的那些，列在从 Spill 图标下面落下的面板里。",
         "q2": "Spill 会把东西发出我的 Mac 吗？", "a2": "不会。Spill 只在本机运行：不建立网络连接，不发送统计，也没有账号。",
         "q3": "为什么需要“辅助功能”？", "a3": "Spill 从各个应用的辅助功能菜单栏条目（<code>AXExtrasMenuBar</code>）读出图标的名字，也靠辅助功能打开图标。“屏幕录制”是可选的：有了它，Spill 能显示每个图标的真实图片，而不是应用图标。两项权限都由你自己在系统设置里授予。",
         "q4": "和 Bartender、Ice、Thaw 有什么不同？", "a4": "它们是通用的菜单栏管理工具。Spill 只做一件事：列出刘海盖住的图标，并把它们打开。它挪图标用的是和 Ice、Thaw 相同的 Command 拖动机制，所以不要同时运行。",
