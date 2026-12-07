@@ -113,6 +113,15 @@ final class ReconcileTests: XCTestCase {
         XCTAssertEqual(Reconcile.plan(p), [])
     }
 
+    // SystemUIServer's items (Siri, Time Machine) are left alone even if an old choice says Spill: dragging one
+    // never worked and opened Siri each time.
+    func testSystemUIServerItemsAreNeverMoved() {
+        let timeMachine = MenuBarItem(windowID: 70, pid: 657, app: "SystemUIServer", bundleID: "com.apple.systemuiserver",
+                                      identifier: nil, frame: CGRect(x: 1366, y: 0, width: 38, height: 33),
+                                      isOnScreen: true, state: .visible)
+        XCTAssertEqual(Reconcile.plan(look([timeMachine], [timeMachine.key: .spill], divider: closedDivider)), [])
+    }
+
     // The same look always gives the same plan, so triggers can fire in any order and any number of times.
     func testPlanIsTheSameForTheSameLook() {
         let keel = item(1, "keel", x: 880, state: .visible)

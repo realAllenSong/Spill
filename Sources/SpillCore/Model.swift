@@ -83,8 +83,11 @@ public struct MenuBarItem: Codable, Equatable, Sendable, Identifiable {
         return app
     }
 
-    /// System items macOS never lets anyone move.
+    /// System items Spill never moves: the ones macOS lets nobody move, and everything SystemUIServer owns (Siri,
+    /// Time Machine…). A synthetic drag never moves those, and SystemUIServer takes the press as a click on Siri,
+    /// so every attempt to tuck one opened Siri.
     public var isImmovable: Bool {
+        if bundleID == "com.apple.systemuiserver" || app == "SystemUIServer" { return true }
         guard let identifier else { return false }
         return identifier == "com.apple.menuextra.clock" || identifier == "com.apple.menuextra.controlcenter"
             || isRecordingIndicator
