@@ -278,7 +278,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
         guard items.contains(where: { $0.state == .visible }) else { return }
-        for step in Reconcile.plan(look(items)) {
+        let plan = Reconcile.plan(look(items))
+        // Moving an item posts a drag and puts the pointer back where it was: under a moving hand that is a jump.
+        // Wait for the pointer to rest; if it does not, look again in a moment.
+        if !plan.isEmpty, !(await pointerIsResting()) {
+            NSLog("Spill: the pointer is in use; moving items a little later")
+            scheduleCheck(after: 2)
+            return
+        }
+        for step in plan {
             switch step {
             case .placeIcon:
                 NSLog("Spill: the icon is out of view; putting it back next to the notch")
@@ -299,6 +307,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastVisibleKeys = Set(after.filter { $0.state == .visible }.map(\.key))
         lastSignature = after.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
         library.refreshInBackground()
+    }
+
+    /// True once the pointer has stayed put, no button down, for a quarter of a second; false after 3 seconds of motion.
+    private func pointerIsResting() async -> Bool {
+        for _ in 0..<12 {
+            let before = NSEvent.mouseLocation
+            try? await Task.sleep(for: .milliseconds(250))
+            if NSEvent.mouseLocation == before, NSEvent.pressedMouseButtons == 0 { return true }
+        }
+        return false
     }
 
     /// Whether the icon is drawn: not under the notch, not pushed off the screen, not hidden behind the app menus.
