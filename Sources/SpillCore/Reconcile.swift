@@ -47,11 +47,12 @@ public enum Reconcile {
         if !look.iconVisible { steps.append(.placeIcon) }
         let keptOut = { (item: MenuBarItem) in Arrangement.keptOut(look.stored[item.key], notched: look.notched) }
 
-        // Behind a closed divider but meant for the menu bar: an app that restarted (macOS puts its item at the
-        // far left, behind the divider), or an item set to Spill while the menu bar is on an external display.
+        // Behind a closed divider but meant for the menu bar: on an external display everything but Hidden (Spill
+        // stands aside there, whatever was tucked on the notch comes back, chosen or not); on the notch an app
+        // that restarted (macOS puts its item at the far left, behind the divider).
         if case .closed(let d) = look.divider {
             for item in look.items where item.frame.maxX <= d.minX + 1 && !keptOut(item) && !item.isImmovable
-                && (look.lastVisible.contains(item.key) || look.stored[item.key] == .spill) {
+                && (!look.notched || look.lastVisible.contains(item.key) || look.stored[item.key] == .spill) {
                 steps.append(.untuck(item.windowID))
             }
         }

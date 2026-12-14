@@ -74,6 +74,16 @@ final class ReconcileTests: XCTestCase {
         XCTAssertEqual(Reconcile.plan(p), [.untuck(1)])
     }
 
+    // On an external display every tucked item comes back, also the ones never set to anything and the ones set
+    // to Menu bar that the notch had pushed out; only Hidden stays.
+    func testExternalDisplayBringsBackEverythingButHidden() {
+        let chat = item(1, "chat", x: -4500, state: .hidden)
+        let talk = item(2, "talk", x: -4460, state: .hidden)
+        let secret = item(3, "secret", x: -4420, state: .hidden)
+        let p = look([chat, talk, secret], [talk.key: .menuBar, secret.key: .hidden], notched: false, divider: closedDivider)
+        XCTAssertEqual(Reconcile.plan(p), [.untuck(1), .untuck(2)])
+    }
+
     // On an external display with only Spill items: nothing is tucked, no divider is needed.
     func testExternalDisplayWithOnlySpillItemsNeedsNoDivider() {
         let keel = item(1, "keel", x: 900, state: .visible)
