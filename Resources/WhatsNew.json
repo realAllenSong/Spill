@@ -1,5 +1,20 @@
 [
  {
+  "version": "0.3.0",
+  "en": [
+   "Spill updates itself.",
+   "Double-click to install.",
+   "A short guide on first launch.",
+   "Choose the language in Settings."
+  ],
+  "zh": [
+   "Spill 会自己更新了。",
+   "双击就能安装。",
+   "第一次打开有个简短的引导。",
+   "可以在设置里选语言。"
+  ]
+ },
+ {
   "version": "0.2.7",
   "en": [
    "An external display gets the whole menu bar back.",
