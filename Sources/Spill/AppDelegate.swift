@@ -40,11 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if ProcessInfo.processInfo.environment["SPILL_UPDATE_FEED"] != nil { Updater.shared.start() }
             return
         }
-        Task { @MainActor in
-            // A version downloaded before the Mac was shut down goes in first; Spill then opens again as that version.
-            if await Updater.shared.installLeftover() { return }
-            setUp()
-        }
+        // A version downloaded before the Mac was shut down goes in first; Spill then opens again as that version.
+        guard Updater.shared.hasLeftover else { setUp(); return }
+        Task { @MainActor in if await !Updater.shared.installLeftover() { setUp() } }
     }
 
     private func setUp() {

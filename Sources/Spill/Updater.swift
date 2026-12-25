@@ -34,10 +34,9 @@ final class Updater: ObservableObject {
     }
     private static var downloads: URL { folder.appendingPathComponent("downloaded", isDirectory: true) }
 
-    /// `SPILL_UPDATE_FEED=http://localhost:…` reads GitHub's answer from this Mac instead, to try an update. The
-    /// signature is checked all the same.
-    private static let testFeed: URL? = ProcessInfo.processInfo.environment["SPILL_UPDATE_FEED"].flatMap(URL.init(string:))
-        .flatMap { ["localhost", "127.0.0.1"].contains($0.host) ? $0 : nil }
+    /// `SPILL_UPDATE_FEED=<file.json>` tries an update from files on this Mac: {"version", "zip", "sha256"}. The checksum
+    /// and the signature are checked all the same.
+    private static let testFeed: URL? = ProcessInfo.processInfo.environment["SPILL_UPDATE_FEED"].map { URL(fileURLWithPath: $0) }
 
     // MARK: Looking
 
@@ -72,15 +71,19 @@ final class Updater: ObservableObject {
 
     private static func testListing(_ data: Data) -> UpdateListing? {
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: String],
-              let v = o["version"], let zip = o["zip"].flatMap(URL.init(string:)) else { return nil }
+              let v = o["version"], let zip = o["zip"].map({ URL(fileURLWithPath: $0) }) else { return nil }
         return UpdateListing(source: .github, version: v, zip: zip, sha256: o["sha256"])
     }
 
     private static func fetch(_ url: URL) async -> Data? {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Spill-Updater", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await session.data(for: request), arrived(response) else { return nil }
         return data
+    }
+
+    private static func arrived(_ response: URLResponse) -> Bool {
+        response.url?.isFileURL == true ? testFeed != nil : (response as? HTTPURLResponse)?.statusCode == 200
     }
 
     /// Keeps nothing: no cookies, no cache.
@@ -97,7 +100,7 @@ final class Updater: ObservableObject {
             var last = Problem(text: tr("The download did not arrive."))
             for source in pick.downloads {
                 guard let (file, response) = try? await Self.session.download(from: source.zip),
-                      (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                      Self.arrived(response) else { continue }
                 do {
                     try? FileManager.default.removeItem(at: Self.downloads)
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -189,17 +192,23 @@ final class Updater: ObservableObject {
     /// Spill is quitting with a new version waiting. Not when the Mac is shutting down: a script cut off half way could
     /// leave no app at all; it then goes in at the next launch.
     func installOnQuit(shuttingDown: Bool) {
-        guard var swap = staged, !shuttingDown else { return }
+        guard var swap = staged, !shuttingDown, Self.automatic else { return }
         swap.open = nil
         try? run(swap)
+    }
+
+    var hasLeftover: Bool { Self.leftover != nil }
+
+    private static var leftover: String? {
+        guard automatic, let name = (try? FileManager.default.contentsOfDirectory(atPath: downloads.path))?.first(where: { !$0.hasPrefix(".") }),
+              Updates.shouldOffer(name, current: version, rolledBack: rolledBack), canSwap else { return nil }
+        return name
     }
 
     /// At launch, before anything is drawn: a version downloaded earlier and left behind by a shutdown goes in now.
     /// True when Spill is about to quit for it.
     func installLeftover() async -> Bool {
-        guard Self.automatic, Self.canSwap,
-              let name = (try? FileManager.default.contentsOfDirectory(atPath: Self.downloads.path))?.first(where: { !$0.hasPrefix(".") }),
-              Updates.shouldOffer(name, current: Self.version, rolledBack: Self.rolledBack) else { return false }
+        guard let name = Self.leftover else { return false }
         let app = Self.downloads.appendingPathComponent("\(name)/Spill.app")
         guard (try? await Self.verify(app, version: name)) != nil else { return false }
         staged = swap(to: app, version: name)

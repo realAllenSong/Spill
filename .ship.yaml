@@ -4,8 +4,8 @@ version_file: Resources/Info.plist
 open_source: true
 checks:            # every command must exit 0; the release needs N/N
   - ~/.rosetta/bin/rosetta guard run --max-gb 4 --timeout 900 -- swift test
-artifact: dist/Spill-*.zip   # built app/dmg/zip, audited by release-hardening's release_check.py
-updater: false     # comes with 0.3.0
+artifact: dist/Spill-*.dmg   # built app/dmg/zip, audited by release-hardening's release_check.py
+updater: Sources/Spill/Updater.swift
 quiet_launch: "SPILL_QUIET=1"   # starts without an icon, windows or moves
 mirror_feed: ''
 brew_cask: realAllenSong/homebrew-tap/Casks/spill.rb

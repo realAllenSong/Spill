@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+- **Spill updates itself.** It looks for a new version shortly after launch and every six hours, downloads it in the background and offers a small "Restart to Update"; otherwise the new version goes in when Spill quits. Each one is checked first (its checksum, Apple's seal, the same developer's signature), and if it does not start, the previous version comes back by itself. This is the only thing Spill uses the network for, and nothing about you or your Mac is sent. Settings, General turns it off.
+- **Double-click to install.** The download is now a disk image. Double-click the icon and Spill puts itself in Applications and opens; nothing to drag. Opened from Downloads, it does the same.
+- **A short guide on first launch.** Tuck an icon, open the notch and click an item on a sample menu bar, then set the permissions and a few choices. Every step can be skipped, and Settings, About opens it again.
+- **Choose the language in Settings.** Same as the Mac, English or 简体中文. It changes at once.
+
 ## 0.2.7 (2026-12-25)
 
 - **An external display gets the whole menu bar back.** Plugging one in while Spill runs now brings back every tucked item except the ones set to Hidden. Before, only items set to Spill came back; items never set to anything, and items set to Menu bar that the notch had pushed out, stayed out of sight.

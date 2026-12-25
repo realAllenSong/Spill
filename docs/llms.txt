@@ -1,12 +1,12 @@
 # Spill
 
-> Spill is an open-source menu bar app for macOS, made for MacBooks with a notch. On the built-in display of a notched MacBook, menu bar items that do not fit are laid out under the camera housing and never drawn. Spill's icon sits in the first slot right of the notch; clicking it, or the notch, grows a small panel out of the notch that lists only the items that are tucked away. Command-dragging an item onto the notch tucks it, and clicking one opens its menu where it normally would, as if there were no notch. It runs locally: no network, no telemetry, no account. GPL-3.0 licensed. Version 0.2.7. Measured footprint: 29 MB of memory, 0.17% CPU at idle.
+> Spill is an open-source menu bar app for macOS, made for MacBooks with a notch. On the built-in display of a notched MacBook, menu bar items that do not fit are laid out under the camera housing and never drawn. Spill's icon sits in the first slot right of the notch; clicking it, or the notch, grows a small panel out of the notch that lists only the items that are tucked away. Command-dragging an item onto the notch tucks it, and clicking one opens its menu where it normally would, as if there were no notch. It runs locally: no telemetry, no account, and the network is used only for its own updates (can be turned off). GPL-3.0 licensed. Version 0.3.0. Measured footprint: 29 MB of memory, 0.17% CPU at idle.
 
 ## Key facts
 
 - Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.
 - License: open source, GPL-3.0.
-- Privacy: local only. No network connections, no telemetry, no account.
+- Privacy: runs locally. No telemetry, no account. The only network use is looking for and downloading its own updates from GitHub and dl.entropinia.com; nothing about the user or the Mac is sent, and Settings, General turns it off.
 - Also works on any display where the menu bar is full, not only notched ones.
 - Three states per menu bar item, set on the Items page of Settings: Menu bar (stays in the menu bar), Spill (tucked away, one click from the panel) or Hidden (tucked away and not listed in the panel either). Clock and Control Center are locked in the menu bar by macOS.
 - The panel lists only the items that are tucked away and never repeats the ones already visible.
@@ -16,7 +16,7 @@
 - Quit Bartender, Ice, Thaw or Hidden Bar before using Spill: they move the same items.
 - How it works: status items are found as windows at the status window level and each frame is compared with the notch rectangle. Names come from each app's Accessibility AXExtrasMenuBar. Pictures come from CGWindowListCreateImageFromArray (the window's own backing store, so it works for off-screen windows). Opening a tucked-away item moves it into the visible stretch with a synthetic Command-drag (the same mechanism as Ice, Thaw and Bartender), clicks it, and moves it back after its menu closes. Items set to Spill or Hidden are tucked to the left of an invisible 10 000 pt wide divider status item that pushes them off screen.
 - Command line (the app binary is also the CLI): spill list [--json], spill show, spill settings, spill click <id|name> [--right], spill doctor [--json], spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark]. An agent skill is in skill/SKILL.md.
-- Install: Homebrew cask `brew install --cask realallensong/tap/spill` once the first release is out, or download the zip from GitHub Releases.
+- Install: Homebrew cask `brew install --cask realallensong/tap/spill`, or download the disk image from GitHub Releases and double-click the icon. Spill then updates itself.
 - Design: warm paper, near-black ink, one terracotta accent (#C2562F). The mark is a black pill, the notch grown, with menu bar items tumbling out of it.
 - Credits: follows the item-moving approach of Ice (jordanbaird/Ice) and its fork Thaw (thaw-app/Thaw), both GPL-3.0.
 

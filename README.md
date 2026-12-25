@@ -34,18 +34,13 @@
 
 Spill is a menu bar app for MacBooks with a notch. When the menu bar has more items than fit, macOS puts the extra ones under the camera housing and never draws them. Spill sits in the first slot right of the notch. Click it, or click the notch itself, and a black panel grows out of the notch with the items that are tucked away. Click one and its menu opens where it normally would. It is a small alternative to Bartender, Ice and Hidden Bar that does one thing.
 
-Everything stays on your Mac: no network access, no telemetry, no account.
+Everything stays on your Mac: no telemetry, no account. Spill uses the network only to look for and download its own updates, sends nothing about you or your Mac, and you can turn that off.
 
-Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use System Settings, General, Language & Region, Applications.
+Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use Settings, General.
 
-## What's new in 0.2.7
+## What's new in 0.3.0
 
-- **An external display gets the whole menu bar back.** Plug one in while Spill runs and every tucked item returns, in the order you left it, except the ones set to Hidden.
-- **Siri no longer opens by itself, and the pointer no longer jumps** (0.2.6).
-- **The panel always shows up** (0.2.5). After hours of use, a click on the notch could open nothing. The panel now opens in a new window each time.
-- **Simplified Chinese** (0.2.2), following the system language.
-
-First public release (0.2.0): the notch opens, drag items in and out, three states per item, and Spill stands aside on an external display.
+Spill updates itself, with a "Restart to Update" when a new version is ready and the old one put back if it does not start. The download installs with a double-click, a short guide shows the basics on first launch, and Settings has a language choice.
 
 Every release: [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases).
 
@@ -83,13 +78,15 @@ With Homebrew:
 brew install --cask realallensong/tap/spill
 ```
 
-Or download `Spill-<version>.zip` from [Releases](https://github.com/realAllenSong/Spill/releases/latest), unzip it, move **Spill.app** to your Applications folder and open it. The app is signed with a Developer ID and notarized by Apple.
+Or download `Spill-<version>.dmg` from [Releases](https://github.com/realAllenSong/Spill/releases/latest), open it and double-click the icon. Spill puts itself in Applications and opens. It is signed with a Developer ID and notarized by Apple.
+
+After that Spill keeps itself up to date: it downloads a new version in the background and offers "Restart to Update", or puts it in when it quits. Turn this off in Settings, General.
 
 Requirements: macOS 15 (Sequoia) or later, Apple silicon.
 
 ## First run
 
-Spill has no Dock icon. It lives in the menu bar. The first time:
+Spill has no Dock icon. It lives in the menu bar. The first time, a short guide lets you try it on a sample menu bar and takes you through these:
 
 1. **Quit Bartender, Ice, Thaw or Hidden Bar** if one is running. They move the same items, and two apps moving the same items fight over positions.
 2. **Allow Accessibility.** Required. Spill reads each item's name through it and uses it to move and open items.
@@ -165,7 +162,7 @@ Pick Bartender or Ice if you want to arrange the whole menu bar in detail. Pick 
 
 **Is it free?** Yes, and open source under the GPL-3.0.
 
-**Does it send anything anywhere?** No. Spill makes no network connections and has no telemetry.
+**Does it send anything anywhere?** No. Its only network use is looking for and downloading its own updates, from GitHub and dl.entropinia.com. Those requests say nothing about you or your Mac, there is no telemetry, and Settings, General turns them off.
 
 **Why does it need Accessibility?** To read each item's name and to move and click items. Spill does not read other windows or keystrokes; Screen Recording is used only for the pictures of the menu bar items themselves.
 

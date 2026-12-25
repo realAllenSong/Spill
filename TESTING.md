@@ -28,5 +28,10 @@ log stream --predicate 'process == "Spill" AND eventMessage CONTAINS "Spill:"' -
 | 12 | Open the panel and watch an item with a live label (a temperature) | The value moves while the panel is open |
 | 13 | Command-drag an item onto the notch | It is tucked and listed in the panel |
 | 14 | Drag a tile out of the panel into the menu bar | It stays there; the other tucked items stay tucked |
+| 15 | Open the disk image and double-click Spill | A small window, then Spill opens from Applications and the image is ejected |
+| 16 | First launch on a Mac that never had Spill | The guide opens; every step works with the mouse, with Return, and by skipping |
+| 17 | With an update ready, click Restart to Update | Spill comes back as the new version, items tucked, What's New shown once |
+
+The guide's clicks can be tried without touching the pointer: `spill render out.png --welcome --step 1 --clicks "525,22>380,40 360,22"` prints the step it ends on. An update can be tried from files on this Mac with `SPILL_QUIET=1 SPILL_UPDATE_FEED=<file.json>` (`{"version", "zip", "sha256"}`), and the installer with `SPILL_INSTALL_INTO=<folder>`.
 
 If a step fails, note the time and the step; the log above shows what Spill saw and did (clicks on the notch, the icon and outside the panel are logged with positions).
