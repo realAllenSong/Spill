@@ -16,9 +16,10 @@ final class ReconcileTests: XCTestCase {
                             isOnScreen: true, state: .visible)
 
     func look(_ items: [MenuBarItem], _ stored: [String: Placement], notched: Bool = true,
-              divider: Reconcile.Divider, iconVisible: Bool = true, lastVisible: Set<String> = []) -> Reconcile.Look {
+              divider: Reconcile.Divider, iconVisible: Bool = true, lastVisible: Set<String> = [],
+              released: Set<CGWindowID> = []) -> Reconcile.Look {
         Reconcile.Look(items: items + [clock], stored: stored, notched: notched, divider: divider,
-                       iconVisible: iconVisible, lastVisible: lastVisible)
+                       iconVisible: iconVisible, lastVisible: lastVisible, released: released)
     }
 
     // Everything in place: nothing to do, whatever triggered the look.
@@ -71,7 +72,7 @@ final class ReconcileTests: XCTestCase {
         let keel = item(1, "keel", x: -4500, state: .hidden)
         let secret = item(2, "secret", x: -4460, state: .hidden)
         let p = look([keel, secret], [keel.key: .spill, secret.key: .hidden], notched: false, divider: closedDivider)
-        XCTAssertEqual(Reconcile.plan(p), [.untuck(1)])
+        XCTAssertEqual(Reconcile.plan(p), [.release, .tuck([2])])
     }
 
     // On an external display every tucked item comes back, also the ones never set to anything and the ones set
@@ -81,7 +82,54 @@ final class ReconcileTests: XCTestCase {
         let talk = item(2, "talk", x: -4460, state: .hidden)
         let secret = item(3, "secret", x: -4420, state: .hidden)
         let p = look([chat, talk, secret], [talk.key: .menuBar, secret.key: .hidden], notched: false, divider: closedDivider)
-        XCTAssertEqual(Reconcile.plan(p), [.untuck(1), .untuck(2)])
+        XCTAssertEqual(Reconcile.plan(p), [.release, .tuck([3])])
+    }
+
+    // Nothing is Hidden: the divider opens and stays open, no item is dragged, so the order cannot change.
+    func testExternalDisplayWithNothingHiddenOnlyOpensTheDivider() {
+        let items = (1...9).map { item(CGWindowID($0), "app\($0)", x: -4900 + CGFloat($0) * 38, state: .hidden) }
+        XCTAssertEqual(Reconcile.plan(look(items, [items[4].key: .spill], notched: false, divider: closedDivider)), [.release])
+    }
+
+    // Too many items for the display: one still behind the divider after it opened is not chased forever, but an
+    // app that starts later (a new window) is let out too.
+    func testExternalDisplayDoesNotReleaseTheSameItemTwice() {
+        let chat = item(1, "chat", x: -4500, state: .hidden)
+        let secret = item(2, "secret", x: -4460, state: .hidden)
+        let stored: [String: Placement] = [secret.key: .hidden]
+        XCTAssertEqual(Reconcile.plan(look([chat, secret], stored, notched: false, divider: closedDivider, released: [1, 2])), [])
+        let late = item(3, "late", x: -4600, state: .hidden)
+        XCTAssertEqual(Reconcile.plan(look([late, chat, secret], stored, notched: false, divider: closedDivider, released: [1, 2])),
+                       [.release, .tuck([2])])
+    }
+
+    // The display was connected while the divider stood open among the items: tidied up once, then left alone.
+    func testExternalDisplayTidiesADividerLeftOpenInTheRow() {
+        let keel = item(1, "keel", x: 900, state: .visible)
+        let open = Reconcile.Divider.open(CGRect(x: 938, y: 0, width: 24, height: 33))
+        XCTAssertEqual(Reconcile.plan(look([keel], [keel.key: .spill], notched: false, divider: open)), [.release])
+        XCTAssertEqual(Reconcile.plan(look([keel], [keel.key: .spill], notched: false, divider: open, released: [1])), [])
+    }
+
+    // Back on the notch with the divider still open from the external display: it closes again.
+    func testBackOnTheNotchClosesTheOpenDivider() {
+        let keel = item(1, "keel", x: 700, state: .behindNotch)
+        let p = look([keel], [keel.key: .spill], divider: .open(CGRect(x: 740, y: 0, width: 8, height: 33)), released: [1])
+        XCTAssertEqual(Reconcile.plan(p), [.tuck([])])
+    }
+
+    func testRestoringPutsOnlyTuckedItemsBack() {
+        let saved = ["a", "keel", "b", "fan", "gp", "c", "d"]
+        // keel, fan and gp were tucked: they come back at the left.
+        let moves = Arrangement.restoring(saved, in: ["keel", "fan", "gp", "a", "new", "b", "c", "d"], movable: ["keel", "fan", "gp"])
+        XCTAssertEqual(moves, [.init(key: "gp", leftOf: "c"), .init(key: "fan", leftOf: "gp"), .init(key: "keel", leftOf: "b")])
+        XCTAssertEqual(Arrangement.restoring(saved, in: saved, movable: Set(saved)), [])
+        // The user swapped two items Spill never touched: they stay swapped, the tucked ones follow their neighbour.
+        XCTAssertEqual(Arrangement.restoring(saved, in: ["a", "keel", "b", "fan", "gp", "d", "c"], movable: ["keel", "fan", "gp"]),
+                       [.init(key: "gp", leftOf: "c"), .init(key: "fan", leftOf: "gp")])
+        XCTAssertEqual(Arrangement.restoring([], in: ["a", "b"], movable: ["a"]), [])
+        // Two items that cannot be told apart are not moved.
+        XCTAssertEqual(Arrangement.restoring(["x", "a", "x"], in: ["a", "x", "x"], movable: ["x"]), [])
     }
 
     // On an external display with only Spill items: nothing is tucked, no divider is needed.

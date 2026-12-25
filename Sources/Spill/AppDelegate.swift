@@ -22,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var checking = false
     private var lastVisibleKeys: Set<String> = []
     private var lastSignature = ""
+    /// Items already let out on the external display (see `Reconcile.Look.released`); empty on the notch.
+    private var released: Set<CGWindowID> = []
+    /// Keys from the last full read: the quick look has no labels to make them from.
+    private var knownKeys: [CGWindowID: String] = [:]
     private var lastRestoreFailure: Date?
     private var fakeNotch: FakeNotchWindow?
 
@@ -177,11 +181,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return await ItemDriver.shared.placeDivider(iconWindowID: iconWindowID, tucked: tuckedWindowIDs())
     }
 
-    /// Visible items the user chose to tuck (they belong left of the divider).
+    /// Items the user chose to tuck (they belong left of the divider), without the ones Spill never moves: waiting
+    /// for one of those to be behind the divider would make every placement fail.
     private func tuckedWindowIDs() -> Set<CGWindowID> {
         let stored = library.store.all
         let notched = ItemDriver.menuBarIsNotched()
-        return Set(Enumerator.items().filter { Arrangement.keptOut(stored[$0.key], notched: notched) }.map(\.windowID))
+        return Set(Enumerator.items().filter { !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }.map(\.windowID))
     }
 
     /// Closes the divider (10 000 points wide) and checks that no item the user wants in the menu bar went
@@ -201,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func closeDividerSafely() async -> Bool {
         guard let divider else { return true }
+        await ItemDriver.shared.settle()
         if ItemDriver.shared.dividerWouldHideWantedItems(tucked: tuckedWindowIDs()) {
             NSLog("Spill: divider is not at the left edge; leaving it open")
             divider.setOpen(true)
@@ -222,16 +228,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Tucks the given items in view and closes the divider over everything meant to be tucked.
+    /// Tucks the given items in view and closes the divider over everything meant to be tucked. When the divider
+    /// turns out not to be at the left edge after the moves, it is placed and closed once more right away.
     private func tuck(_ ids: [CGWindowID]) async {
-        guard await prepareDivider() else {
-            NSLog("Spill: could not place the divider; items stay where they are")
-            lastRestoreFailure = Date()
-            await abandonDivider()
-            return
+        for _ in 0..<2 {
+            guard await prepareDivider() else {
+                NSLog("Spill: could not place the divider; items stay where they are")
+                lastRestoreFailure = Date()
+                await abandonDivider()
+                return
+            }
+            for id in ids {
+                // Opening the divider can bring an item into view that is on the right side of it already.
+                if let d = divider?.windowID.flatMap(ItemDriver.frame(of:)), let f = ItemDriver.frame(of: id), f.maxX <= d.minX + 1 { continue }
+                _ = await ItemDriver.shared.tuck(windowID: id)
+                await ItemDriver.shared.settle()
+            }
+            if await closeDividerSafely() { lastRestoreFailure = nil; return }
         }
-        for id in ids { _ = await ItemDriver.shared.tuck(windowID: id) }
-        if await closeDividerSafely() { lastRestoreFailure = nil } else { lastRestoreFailure = Date() }
+        lastRestoreFailure = Date()
     }
 
     private func currentDivider() -> Reconcile.Divider {
@@ -241,7 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func look(_ items: [MenuBarItem]) -> Reconcile.Look {
         Reconcile.Look(items: items, stored: library.store.all, notched: ItemDriver.menuBarIsNotched(),
-                       divider: currentDivider(), iconVisible: iconIsVisible(), lastVisible: lastVisibleKeys)
+                       divider: currentDivider(), iconVisible: iconIsVisible(), lastVisible: lastVisibleKeys, released: released)
     }
 
     // MARK: - Keeping things right
@@ -263,7 +278,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let shot = Library.lastCapture, Date().timeIntervalSince(shot) < 20 { return }
         let quick = Enumerator.items(withLabels: false)
         let signature = quick.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
-        if signature == lastSignature, Reconcile.plan(look(quick)).isEmpty { return }
+        if ItemDriver.menuBarIsNotched() { released = [] }
+        if signature == lastSignature, Reconcile.plan(look(quick)).isEmpty {
+            rememberExternalOrder(quick)
+            return
+        }
         await reconcile()
     }
 
@@ -278,6 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
         guard items.contains(where: { $0.state == .visible }) else { return }
+        if ItemDriver.menuBarIsNotched() { released = [] }
         let plan = Reconcile.plan(look(items))
         // Moving an item posts a drag and puts the pointer back where it was: under a moving hand that is a jump.
         // Wait for the pointer to rest; if it does not, look again in a moment.
@@ -291,6 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .placeIcon:
                 NSLog("Spill: the icon is out of view; putting it back next to the notch")
                 await placeIconIfNeeded()
+            case .release:
+                NSLog("Spill: on an external display; opening the divider")
+                await release(items)
             case .untuck(let id):
                 let name = items.first { $0.windowID == id }?.displayName ?? "\(id)"
                 NSLog("Spill: %@ is behind the divider but belongs in the menu bar; bringing it back", name)
@@ -304,9 +327,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let after = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
+        knownKeys = Dictionary(after.map { ($0.windowID, $0.key) }, uniquingKeysWith: { a, _ in a })
         lastVisibleKeys = Set(after.filter { $0.state == .visible }.map(\.key))
         lastSignature = after.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
         library.refreshInBackground()
+    }
+
+    /// Opens the divider for an external display. The items come back in the order they have behind it; only the ones
+    /// Spill dragged there out of the middle of the row need moving, back to where they were on that display.
+    private func release(_ items: [MenuBarItem]) async {
+        released.formUnion(items.map(\.windowID))
+        divider?.setOpen(true)
+        try? await Task.sleep(for: .milliseconds(200))
+        let stored = library.store.all
+        let saved = library.store.externalOrder
+        // One move at a time, each from a fresh look: a move shifts its neighbours, and one that did not land is
+        // seen and done again. The limit keeps an item that will not move from being tried forever.
+        for _ in 0..<(2 * stored.count + 2) {
+            await ItemDriver.shared.settle()
+            let row = Arrangement.ordered(Enumerator.items().filter { $0.state == .visible })
+            let movable = Set(row.filter { stored[$0.key] == .spill && !$0.isImmovable }.map(\.key))
+            guard let step = Arrangement.restoring(saved, in: row.map(\.key), movable: movable).first,
+                  let item = row.first(where: { $0.key == step.key }), let next = row.first(where: { $0.key == step.leftOf }) else { break }
+            _ = await ItemDriver.shared.place(item, leftOf: next.windowID)
+        }
+        // Spill's icon and the open divider (an empty gap) go to the left end, not between the user's items.
+        await placeIconIfNeeded()
+        _ = await ItemDriver.shared.placeDivider(iconWindowID: iconWindowID, tucked: tuckedWindowIDs())
+    }
+
+    /// Notes the order of the menu bar on an external display while nothing is out of place there.
+    private func rememberExternalOrder(_ items: [MenuBarItem]) {
+        guard !ItemDriver.menuBarIsNotched() else { return }
+        let row = Arrangement.ordered(items.filter { $0.state == .visible && !$0.isRecordingIndicator })
+        let keys = row.compactMap { knownKeys[$0.windowID] }
+        if keys.count == row.count, !keys.isEmpty { library.store.externalOrder = keys }
     }
 
     /// True once the pointer has stayed put, no button down, for a quarter of a second; false after 3 seconds of motion.

@@ -172,6 +172,7 @@ public final class ItemDriver {
         busy = true
         defer { busy = false }
         if let t = tempShown, t.windowID == windowID { tempShown = nil; watchTimer?.invalidate(); watchTimer = nil }
+        await settle()
         let items = Enumerator.items()
         guard let item = items.first(where: { $0.windowID == windowID }) else { return false }
         if item.state == .visible { return true }
@@ -184,12 +185,41 @@ public final class ItemDriver {
         return await bringIntoView(now, items: again, preferring: before) != nil
     }
 
+    /// Waits until the window list holds still. While the menu bar rearranges, macOS reports most items as not drawn for
+    /// a moment; picking a place then put items next to Control Center, the only one left in view.
+    public func settle(timeout: Duration = .seconds(2)) async {
+        func row() -> [String] {
+            Enumerator.items(withLabels: false).map { "\($0.windowID):\(Int($0.frame.minX)):\($0.state.rawValue)" }.sorted()
+        }
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        var last = row(), still = 0
+        while clock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(80))
+            let now = row()
+            still = now == last ? still + 1 : 0
+            if still == 3 { return }
+            last = now
+        }
+    }
+
+    /// Moves an item that is in view to just left of another one.
+    public func place(_ item: MenuBarItem, leftOf target: CGWindowID) async -> Bool {
+        guard AXIsProcessTrusted(), !busy else { return false }
+        busy = true
+        defer { busy = false }
+        log("putting \(item.displayName) back in its place")
+        return await move(item, to: .leftOf(target))
+    }
+
     /// Puts Spill's icon in the last slot before the notch: left of the first visible item that leaves room for it.
     /// Returns false when it could not be placed.
     public func placeIcon(iconWindowID: CGWindowID) async -> Bool {
-        guard AXIsProcessTrusted(), !busy, let iconFrame = Self.frame(of: iconWindowID) else { return false }
+        guard AXIsProcessTrusted(), !busy else { return false }
         busy = true
         defer { busy = false }
+        await settle()
+        guard let iconFrame = Self.frame(of: iconWindowID) else { return false }
         let items = Enumerator.items()
         let displays = Enumerator.displays()
         guard let display = menuBarDisplay(items: items, displays: displays) else { return false }
@@ -246,19 +276,22 @@ public final class ItemDriver {
         }
     }
 
-    private func dividerIsSafeQuietly(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> Bool {
-        let saved = log
-        log = { _ in }
-        defer { log = saved }
-        return dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
-    }
-
     /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
     public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
         guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen, let did = divider.windowID,
               let f = Self.frame(of: did) else { return false }
         busy = true
         defer { busy = false }
+        // The window list can still show an item where it was a moment ago, and the divider then lands in the
+        // wrong slot: look again and correct it rather than leave it in the middle of the row.
+        for _ in 0..<3 {
+            await settle()
+            if await placeDividerOnce(did, frame: Self.frame(of: did) ?? f, iconWindowID: iconWindowID, tucked: tucked) { return true }
+        }
+        return false
+    }
+
+    private func placeDividerOnce(_ did: CGWindowID, frame f: CGRect, iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) async -> Bool {
         if dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked) { return true }
         let visible = Enumerator.items(withLabels: false).filter { $0.state == .visible && !tucked.contains($0.windowID) }
         var anchors: [(id: CGWindowID, minX: CGFloat)] = visible.map { ($0.windowID, $0.frame.minX) }
@@ -266,12 +299,15 @@ public final class ItemDriver {
         guard let leftmost = anchors.min(by: { $0.minX < $1.minX }) else { return false }
         let iconF = iconWindowID.flatMap { Self.frame(of: $0) }
         log("divider \(Int(f.minX))-\(Int(f.maxX)), icon \(iconF.map { "\(Int($0.minX))-\(Int($0.maxX))" } ?? "?"), leftmost \(leftmost.id) at \(Int(leftmost.minX))")
-        // The icon must end up right of the divider. If the divider is on the icon's right, move the icon over it.
-        if let iconWindowID, let iconF, f.maxX > iconF.minX + 1 {
+        // The icon must end up right of the divider. In view, it stays and the divider goes left of it (below); out of
+        // view, under the notch or the app menus, the icon is moved over the divider.
+        if let iconWindowID, let iconF, f.maxX > iconF.minX + 1,
+           Geometry.state(frame: iconF, isOnScreen: Self.isOnScreen(iconWindowID), displays: Enumerator.displays()) != .visible {
             let icon = MenuBarItem(windowID: iconWindowID, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill",
                                    frame: iconF, isOnScreen: true, state: .visible)
             log("moving the icon right of the divider")
             _ = await move(icon, to: .rightOf(did))
+            try? await Task.sleep(for: .milliseconds(200))
         }
         if !dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked), let leftmostNow = leftmostAnchor(iconWindowID: iconWindowID, tucked: tucked),
            let now = Self.frame(of: did) {
@@ -280,9 +316,10 @@ public final class ItemDriver {
             log("placing the divider left of \(leftmostNow)")
             _ = await move(me2, to: .leftOf(leftmostNow))
         }
-        // The window list catches up with a move a little later; give it a moment before judging.
-        return await waitUntil({ dividerIsSafeQuietly(iconWindowID: iconWindowID, tucked: tucked) }, timeout: .milliseconds(900))
-            || dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
+        // The window list catches up with a move a little later, and while it does most items look undrawn, which
+        // would pass for safe: judge only once it holds still.
+        await settle()
+        return dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
     }
 
     private func leftmostAnchor(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> CGWindowID? {

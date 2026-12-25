@@ -21,21 +21,27 @@ public enum Reconcile {
         public var iconVisible: Bool
         /// Keys of the items that were in view at the previous look.
         public var lastVisible: Set<String>
+        /// Items already let out on this external display. One that is still behind the divider after that has no
+        /// room in the menu bar, and opening the divider again would not change it.
+        public var released: Set<CGWindowID>
 
         public init(items: [MenuBarItem], stored: [String: Placement], notched: Bool, divider: Divider,
-                    iconVisible: Bool, lastVisible: Set<String>) {
+                    iconVisible: Bool, lastVisible: Set<String>, released: Set<CGWindowID> = []) {
             self.items = items
             self.stored = stored
             self.notched = notched
             self.divider = divider
             self.iconVisible = iconVisible
             self.lastVisible = lastVisible
+            self.released = released
         }
     }
 
     public enum Step: Equatable, Sendable {
         /// Put Spill's icon back in the last slot before the notch.
         case placeIcon
+        /// Open the divider so that everything behind it is back in the menu bar, in the order it already has.
+        case release
         /// Bring an item the user keeps in the menu bar out from behind the divider.
         case untuck(CGWindowID)
         /// Open the divider, place it at the left edge of what stays, tuck these items in view, close it.
@@ -47,14 +53,27 @@ public enum Reconcile {
         if !look.iconVisible { steps.append(.placeIcon) }
         let keptOut = { (item: MenuBarItem) in Arrangement.keptOut(look.stored[item.key], notched: look.notched) }
 
-        // Behind a closed divider but meant for the menu bar: on an external display everything but Hidden (Spill
-        // stands aside there, whatever was tucked on the notch comes back, chosen or not); on the notch an app
-        // that restarted (macOS puts its item at the far left, behind the divider).
+        // Behind a closed divider but meant for the menu bar.
         if case .closed(let d) = look.divider {
-            for item in look.items where item.frame.maxX <= d.minX + 1 && !keptOut(item) && !item.isImmovable
-                && (!look.notched || look.lastVisible.contains(item.key) || look.stored[item.key] == .spill) {
-                steps.append(.untuck(item.windowID))
+            let out = look.items.filter { $0.frame.maxX <= d.minX + 1 && !keptOut($0) && !$0.isImmovable }
+            if look.notched {
+                // An app that restarted: macOS puts its item at the far left, behind the divider.
+                steps += out.filter { look.lastVisible.contains($0.key) }.map { .untuck($0.windowID) }
+            } else if out.contains(where: { !look.released.contains($0.windowID) }) {
+                // On an external display Spill stands aside. The items are not dragged out one by one, which
+                // shuffled them: the divider opens and they are where they were. Hidden ones go straight back.
+                let hidden = look.items.filter { keptOut($0) && !$0.isImmovable && !$0.isRecordingIndicator }
+                steps.append(.release)
+                if !hidden.isEmpty { steps.append(.tuck(hidden.map(\.windowID))) }
+                return steps
             }
+        }
+
+        // The divider was left open in the middle of the row (a move failed on the notch just before the display was
+        // connected): the same tidying up, once.
+        if case .open(let d) = look.divider, !look.notched, look.released.isEmpty {
+            let hidden = look.items.filter { keptOut($0) && !$0.isImmovable && !$0.isRecordingIndicator }
+            if hidden.isEmpty, look.items.contains(where: { $0.state == .visible && $0.frame.maxX <= d.minX + 1 }) { steps.append(.release) }
         }
 
         let movable = look.items.filter { !$0.isImmovable && !$0.isRecordingIndicator }

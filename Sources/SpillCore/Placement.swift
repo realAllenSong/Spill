@@ -68,6 +68,14 @@ public struct PlacementStore {
         if let data = try? JSONEncoder().encode(all) { defaults.set(data, forKey: anchorKey) }
     }
 
+    private let rowKey = "externalOrder"
+
+    /// The menu bar as it last was on an external display, left to right, so that it looks the same next time.
+    public var externalOrder: [String] {
+        get { defaults.stringArray(forKey: rowKey) ?? [] }
+        nonmutating set { if newValue != externalOrder { defaults.set(newValue, forKey: rowKey) } }
+    }
+
     public func set(_ placement: Placement, for item: MenuBarItem) {
         var current = all
         current[item.key] = placement
@@ -124,6 +132,33 @@ public enum Arrangement {
     /// Menu bar order, left to right.
     public static func ordered(_ items: [MenuBarItem]) -> [MenuBarItem] {
         items.sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }
+    }
+
+    public struct Move: Equatable, Sendable {
+        public var key: String
+        public var leftOf: String
+        public init(key: String, leftOf: String) { self.key = key; self.leftOf = leftOf }
+    }
+
+    /// The moves that put the `movable` items back where they were in `saved`, given the row as it is now (both left
+    /// to right). Everything else stays put, items `saved` does not know are passed over, and an item already in
+    /// its place is not touched. Right to left, so that each one lands next to a neighbour that is already right.
+    public static func restoring(_ saved: [String], in row: [String], movable: Set<String>) -> [Move] {
+        func once(_ keys: [String]) -> [String] {
+            let n = Dictionary(keys.map { ($0, 1) }, uniquingKeysWith: +)
+            return keys.filter { n[$0] == 1 }
+        }
+        let known = Set(once(saved)).intersection(once(row))
+        let target = once(saved).filter(known.contains)
+        var now = row.filter(known.contains)
+        var moves: [Move] = []
+        for (key, next) in zip(target, target.dropFirst()).reversed() where movable.contains(key) {
+            guard let i = now.firstIndex(of: key), let j = now.firstIndex(of: next), i + 1 != j else { continue }
+            moves.append(Move(key: key, leftOf: next))
+            now.remove(at: i)
+            now.insert(key, at: now.firstIndex(of: next)!)
+        }
+        return moves
     }
 
     // MARK: - Sentences
