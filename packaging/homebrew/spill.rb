@@ -4,7 +4,7 @@
 # When the version changes, update `version` and `sha256` together.
 cask "spill" do
   version "0.3.0"
-  sha256 "442fe73c48d46f7b4618fd2280147d0877682208fff2cf3648d0f1cd1978c3a8"
+  sha256 "5b1a11dfef15eeadc828aaea340b7dd6237649ec5fb04c015b6b9123dc5aee10"
 
   url "https://github.com/realAllenSong/Spill/releases/download/v#{version}/Spill-#{version}.zip"
   name "Spill"

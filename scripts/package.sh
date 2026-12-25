@@ -8,7 +8,7 @@
 #
 # Notarizing needs a notarytool keychain profile you create once (it asks for your Apple ID app password,
 # so you do it yourself):
-#   xcrun notarytool store-credentials Spill-notary --apple-id <id> --team-id <team>
+#   xcrun notarytool store-credentials ThunderTalk-notary --apple-id <id> --team-id <team>
 # Override the name with NOTARY_PROFILE. Nothing here publishes anything: the files land in dist/ and the zip's
 # sha256 is written into packaging/homebrew/spill.rb. Attaching them to a GitHub release is your call.
 # Run through the memory queue:  ~/.rosetta/bin/rosetta guard run --max-gb 6 --timeout 1800 -- scripts/package.sh
@@ -16,7 +16,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export SPILL_RELEASE=1
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
-PROFILE="${NOTARY_PROFILE:-Spill-notary}"
+PROFILE="${NOTARY_PROFILE:-ThunderTalk-notary}"
 APP=build/Spill.app
 ZIP="dist/Spill-$VERSION.zip"
 DMG="dist/Spill-$VERSION.dmg"
