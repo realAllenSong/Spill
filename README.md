@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>29 MB of memory and 0.17% CPU at idle, with 27 menu bar items</b> (<a href="evals/README.md">how it was measured</a>)
+  <b>15 MB of memory and 0.33% CPU at idle, with 29 menu bar items</b> (<a href="evals/README.md">how it was measured</a>)
 </p>
 
 <p align="center">

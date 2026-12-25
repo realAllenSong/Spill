@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>27 个菜单栏图标时，内存 29 MB，闲置 CPU 0.17%</b>（<a href="evals/README.md">怎么测的</a>）
+  <b>29 个菜单栏图标时，内存 15 MB，闲置 CPU 0.33%</b>（<a href="evals/README.md">怎么测的</a>）
 </p>
 
 <p align="center">
