@@ -38,9 +38,10 @@ Everything stays on your Mac: no network access, no telemetry, no account.
 
 Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use System Settings, General, Language & Region, Applications.
 
-## What's new in 0.2.6
+## What's new in 0.2.7
 
-- **Siri no longer opens by itself, and the pointer no longer jumps.** Spill leaves macOS's own SystemUIServer items where they are, and waits for the pointer to rest before it moves anything.
+- **An external display gets the whole menu bar back.** Plug one in while Spill runs and every tucked item returns, in the order you left it, except the ones set to Hidden.
+- **Siri no longer opens by itself, and the pointer no longer jumps** (0.2.6).
 - **The panel always shows up** (0.2.5). After hours of use, a click on the notch could open nothing. The panel now opens in a new window each time.
 - **Simplified Chinese** (0.2.2), following the system language.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.7 (2026-12-25)
+
+- **An external display gets the whole menu bar back.** Plugging one in while Spill runs now brings back every tucked item except the ones set to Hidden. Before, only items set to Spill came back; items never set to anything, and items set to Menu bar that the notch had pushed out, stayed out of sight.
+- **And in the order you left it.** Items used to be dragged back one at a time and could end up in a different order. Now the divider simply opens, and the few items Spill had moved go back to where they were on that display.
+
 ## 0.2.6 (2026-12-06)
 
 - **Siri no longer opens by itself.** If an item owned by macOS's SystemUIServer (the one Siri's item belongs to) was set to Spill, every attempt to tuck it failed and was taken as a click on Siri. Spill now leaves SystemUIServer's items where they are.
