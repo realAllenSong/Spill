@@ -9,23 +9,23 @@
 
   <title>Spill · Menu bar items behind the notch, one click away</title>
   <meta name="description" content="Spill is an open-source menu bar app for notched MacBooks. Items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with them and opens each one as if there were no notch. Local only." />
-  <link rel="canonical" href="https://realallensong.github.io/Spill/" />
+  <link rel="canonical" href="https://spill.entropinia.com/" />
   <meta name="robots" content="index, follow" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://realallensong.github.io/Spill/" />
+  <meta property="og:url" content="https://spill.entropinia.com/" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="zh_CN" />
   <meta property="og:title" content="Spill: every menu bar item on a notched MacBook, one click away" />
   <meta property="og:description" content="Spill lists the menu bar items the notch covers in a small panel and opens each one as if there were no notch. Open source, local only." />
-  <meta property="og:image" content="https://realallensong.github.io/Spill/assets/hero.png" />
+  <meta property="og:image" content="https://spill.entropinia.com/assets/hero.png" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Spill: every menu bar item on a notched MacBook, one click away" />
   <meta name="twitter:description" content="Open-source menu bar app for notched MacBooks. Local only." />
-  <meta name="twitter:image" content="https://realallensong.github.io/Spill/assets/hero.png" />
+  <meta name="twitter:image" content="https://spill.entropinia.com/assets/hero.png" />
 
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon.png" />
@@ -41,10 +41,10 @@
     "applicationSubCategory": "Menu bar",
     "description": "Spill is an open-source menu bar app for notched MacBooks. Menu bar items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with them and opens each one as if there were no notch. It runs locally, with no telemetry or account, and uses the network only for its own updates.",
     "softwareVersion": "0.3.0",
-    "url": "https://realallensong.github.io/Spill/",
+    "url": "https://spill.entropinia.com/",
     "downloadUrl": "https://github.com/realAllenSong/Spill/releases/latest",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-    "image": "https://realallensong.github.io/Spill/assets/icon.png",
+    "image": "https://spill.entropinia.com/assets/icon.png",
     "author": { "@type": "Person", "name": "realAllenSong", "url": "https://github.com/realAllenSong" },
     "sameAs": ["https://github.com/realAllenSong/Spill"]
   }
@@ -352,7 +352,7 @@
         <p class="lede" data-i18n="hero.lede">On a notched MacBook, menu bar items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with those items. Click one and its menu opens where it normally would, as if there were no notch.</p>
         <div class="cta">
           <div class="cta-btns">
-            <a class="btn btn-ink" href="https://github.com/realAllenSong/Spill/releases/latest" rel="noopener"><span data-i18n="hero.dl">Download</span></a>
+            <a class="btn btn-ink" href="https://github.com/realAllenSong/Spill/releases/latest" rel="noopener" data-dl><span data-i18n="hero.dl">Download</span></a>
             <a class="btn btn-line" href="https://github.com/realAllenSong/Spill" rel="noopener"><span data-i18n="hero.src">Read the source</span></a>
           </div>
           <div class="code"><code>brew install --cask realallensong/tap/spill</code><button type="button" class="copy" data-copy data-i18n="copy">Copy</button></div>
@@ -649,5 +649,6 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
       if (saved === "zh") setLang("zh", false);
     })();
   </script>
+<script src="assets/dl.js" defer></script>
 </body>
 </html>

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="README.zh.md">中文文档</a> · <a href="https://realallensong.github.io/Spill/">Website</a> · <a href="https://github.com/realAllenSong/Spill/releases/latest">Download</a>
+  <a href="README.zh.md">中文文档</a> · <a href="https://spill.entropinia.com/">Website</a> · <a href="https://github.com/realAllenSong/Spill/releases/latest">Download</a>
 </p>
 
 <p align="center">

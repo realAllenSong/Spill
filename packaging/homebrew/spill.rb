@@ -9,7 +9,7 @@ cask "spill" do
   url "https://github.com/realAllenSong/Spill/releases/download/v#{version}/Spill-#{version}.zip"
   name "Spill"
   desc "Menu bar items behind the notch, one click away"
-  homepage "https://realallensong.github.io/Spill/"
+  homepage "https://spill.entropinia.com/"
 
   livecheck do
     url :url

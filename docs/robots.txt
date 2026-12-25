@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://realallensong.github.io/Spill/sitemap.xml
+Sitemap: https://spill.entropinia.com/sitemap.xml

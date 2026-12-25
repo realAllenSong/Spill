@@ -15,7 +15,7 @@ Status: prepared while private. Nothing below has been posted or submitted. The 
 - [ ] CI runs on the next push (it is skipped while private); confirm green.
 - [ ] `git tag v0.2.0 && git push origin v0.2.0`; `gh release create v0.2.0 dist/Spill-0.2.0.zip --notes-file <CHANGELOG 0.2.0 section>`.
 - [ ] Homebrew: copy `packaging/homebrew/spill.rb` to `realAllenSong/homebrew-tap/Casks/`, add it to the tap README, `brew install --cask realallensong/tap/spill` in a clean shell.
-- [ ] GitHub Pages from `docs/` on main; check https://realallensong.github.io/Spill/.
+- [ ] GitHub Pages from `docs/` on main; check https://spill.entropinia.com/.
 - [ ] Social preview (Settings → General): `assets/social-preview.png`.
 - [ ] Discussions on with a welcome post; seed issues from real gaps: macOS 26 support (help wanted), universal (Intel) build (help wanted), a localisation of the Settings window (good first issue).
 - [ ] Baseline: stars, views, referrers, downloads, dated.
