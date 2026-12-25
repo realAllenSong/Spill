@@ -34,7 +34,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let quiet = ProcessInfo.processInfo.environment["SPILL_QUIET"] == "1"
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        if Self.quiet { NSLog("Spill: started quietly"); return }
+        if Self.quiet {
+            NSLog("Spill: %@ started quietly", Updater.version)
+            Updater.launched()
+            if ProcessInfo.processInfo.environment["SPILL_UPDATE_FEED"] != nil { Updater.shared.start() }
+            return
+        }
+        Task { @MainActor in
+            // A version downloaded before the Mac was shut down goes in first; Spill then opens again as that version.
+            if await Updater.shared.installLeftover() { return }
+            setUp()
+        }
+    }
+
+    private func setUp() {
+        let defaults = UserDefaults.standard
+        // Someone who had Spill before the guide existed: it has kept choices, or macOS lets it move items.
+        let usedBefore = defaults.bool(forKey: Self.welcomeKey) || AXIsProcessTrusted()
+            || ["placements", "anchors", "externalOrder", "NSStatusItem Preferred Position \(autosaveName)"].contains { defaults.object(forKey: $0) != nil }
+
         // Earlier builds pinned the icon at the far right; now it is put in the last slot before the notch at every launch.
         UserDefaults.standard.removeObject(forKey: "NSStatusItem Preferred Position \(autosaveName)")
         UserDefaults.standard.removeObject(forKey: "boundaryPlaced")
@@ -49,7 +67,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
-        let defaults = UserDefaults.standard
         let code = (defaults.object(forKey: "hotkeyKeyCode") as? Int).map(UInt32.init) ?? Hotkey.defaultKeyCode
         let mods = (defaults.object(forKey: "hotkeyModifiers") as? Int).map(UInt32.init) ?? Hotkey.defaultModifiers
         hotkey = Hotkey(keyCode: code, modifiers: mods) { [weak self] in self?.toggle() }
@@ -146,9 +163,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if CommandLine.arguments.contains("--show") { show() }
         if CommandLine.arguments.contains("--settings") { openSettings() }
+
+        Updater.launched()
+        Updater.shared.start()
+        let news = WhatsNewStore.due(usedBefore: usedBefore)
+        if usedBefore { defaults.set(true, forKey: Self.welcomeKey) } else { showWelcome() }
+        if !news.isEmpty { showWhatsNew(news) }
     }
 
+    // MARK: - The guide and What's New
+
+    private static let welcomeKey = "welcomeDone"
+    private var welcomeWindow: PaperWindow?
+    private var newsWindow: PaperWindow?
+
+    func showWelcome(again: Bool = false) {
+        if let welcomeWindow { NSApp.activate(); welcomeWindow.makeKeyAndOrderFront(nil); return }
+        let model = WelcomeModel(again: again)
+        let window = PaperWindow(WelcomeView(model: model), title: tr("Welcome to Spill"))
+        welcomeWindow = window
+        model.allowAccessibility = { [weak self] in self?.openAccessibilitySettings() }
+        model.allowScreenRecording = { [weak self] in self?.openScreenRecordingSettings() }
+        model.finish = { [weak self, weak model] in
+            guard let self, let window = self.welcomeWindow else { return }
+            self.welcomeWindow = nil
+            window.onClose = nil
+            window.close()
+            UserDefaults.standard.set(true, forKey: Self.welcomeKey)
+            // From the sample to the real thing.
+            if !again, model?.flow.page == .settings, AXIsProcessTrusted() { self.show() }
+        }
+        window.onClose = { [weak model] in model?.end() }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// In front but without taking the keyboard: an update can arrive while someone is typing.
+    func showWhatsNew(_ entries: [WhatsNew.Entry]) {
+        newsWindow?.close()
+        let window = PaperWindow(WhatsNewView(entries: entries) { [weak self] in self?.newsWindow?.close() }, title: tr("What's New"))
+        window.onClose = { [weak self] in self?.newsWindow = nil }
+        newsWindow = window
+        window.orderFrontRegardless()
+    }
+
+    func applicationWillTerminate(_ note: Notification) { Updater.shared.installOnQuit(shuttingDown: shuttingDown) }
+
+    /// Quitting because of a logout, restart or shutdown rather than on its own.
+    private var shuttingDown = false
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        shuttingDown = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
         guard ItemDriver.shared.hasTemporarilyShownItem else { return .terminateNow }
         Task { @MainActor in
             await ItemDriver.shared.rehide()
@@ -530,7 +595,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow = SettingsWindow(library: library, actions: SettingsActions(
                 change: { [weak self] entry, placement in self?.change(entry, to: placement) },
                 allowAccessibility: { [weak self] in self?.openAccessibilitySettings() },
-                allowScreenRecording: { [weak self] in self?.openScreenRecordingSettings() }))
+                allowScreenRecording: { [weak self] in self?.openScreenRecordingSettings() },
+                showWelcome: { [weak self] in self?.showWelcome(again: true) },
+                showWhatsNew: { [weak self] in self?.showWhatsNew(WhatsNewStore.latest) }))
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -593,6 +660,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showMenu() {
         let menu = NSMenu()
+        if case .ready(let version) = Updater.shared.state {
+            menu.addItem(withTitle: trRestartTo(version), action: #selector(menuUpdate), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         menu.addItem(withTitle: tr("Show Tucked Items"), action: #selector(menuShow), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Settings…"), action: #selector(menuSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -603,6 +674,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func menuShow() { show() }
+    @objc private func menuUpdate() { Updater.shared.restart() }
     @objc private func menuSettings() { openSettings() }
 
     @objc func openAccessibilitySettings() {

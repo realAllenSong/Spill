@@ -26,7 +26,20 @@ enum Renderer {
         try write(view, size: CGSize(width: 760, height: height), dark: dark ?? false, padding: 0, to: url)
     }
 
-    private static func write<V: View>(_ view: V, size fixed: CGSize?, dark: Bool, padding: CGFloat, to url: URL) throws {
+    static func install(failed: Bool, dark: Bool?, to url: URL) throws {
+        let model = InstallModel(failed ? .failed(tr("This download is not complete. Download Spill again.")) : .installing)
+        try write(InstallView(model: model), size: nil, dark: dark ?? false, padding: 0, to: url)
+    }
+
+    static func whatsNew(dark: Bool?, to url: URL) throws {
+        try write(WhatsNewView(entries: WhatsNewStore.latest) {}, size: nil, dark: dark ?? false, padding: 0, to: url)
+    }
+
+    static func welcome(_ model: WelcomeModel, clicks: [(CGPoint, CGPoint)], dark: Bool?, to url: URL) throws {
+        try write(WelcomeView(model: model), size: WelcomeView.size, dark: dark ?? false, padding: 0, clicks: clicks, to: url)
+    }
+
+    private static func write<V: View>(_ view: V, size fixed: CGSize?, dark: Bool, padding: CGFloat, clicks: [(CGPoint, CGPoint)] = [], to url: URL) throws {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let host = NSHostingView(rootView: view.padding(padding))
         host.appearance = appearance
@@ -42,6 +55,25 @@ enum Renderer {
         for _ in 0..<4 {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             host.layoutSubtreeIfNeeded()
+        }
+        if !clicks.isEmpty {
+            // Presses only reach a window that is on screen: far outside every display, and never in front.
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            window.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
+            window.orderBack(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        }
+        for (from, to) in clicks {
+            let path: [(NSEvent.EventType, CGPoint)] = [(.leftMouseDown, from)]
+                + (from == to ? [] : (1...8).map { i in
+                    (.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * Double(i) / 8, y: from.y + (to.y - from.y) * Double(i) / 8)) })
+                + [(.leftMouseUp, to)]
+            for (type, p) in path {
+                if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(e) }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.7))
         }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw CocoaError(.fileWriteUnknown) }
         rep.size = host.bounds.size

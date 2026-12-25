@@ -198,6 +198,7 @@ struct PanelView: View {
     var openSettings: () -> Void
     var fix: (Library.Note.Action) -> Void
     @ObservedObject var motion: PanelMotion
+    @ObservedObject private var updater = Updater.shared
 
     init(library: Library, style: PanelStyle, motion: PanelMotion = PanelMotion(shown: true),
          pick: @escaping (MenuBarItem, CGMouseButton) -> Void, dragOut: @escaping (MenuBarItem) -> Void = { _ in },
@@ -243,6 +244,11 @@ struct PanelView: View {
             HStack {
                 QuietButton(title: tr("Settings…"), action: openSettings)
                 Spacer()
+                if case .ready = updater.state {
+                    Button(tr("Restart to Update")) { updater.restart() }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.seal)
+                    Spacer()
+                }
                 Text(tr("⌃⌥ Space")).font(.system(size: 12)).foregroundStyle(Color.muted)
             }
         }

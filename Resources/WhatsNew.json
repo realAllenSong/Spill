@@ -1,0 +1,104 @@
+[
+ {
+  "version": "0.2.7",
+  "en": [
+   "An external display gets the whole menu bar back.",
+   "And in the order you left it."
+  ],
+  "zh": [
+   "接上外接显示器，菜单栏全部回来。",
+   "顺序也和原来一样。"
+  ]
+ },
+ {
+  "version": "0.2.6",
+  "en": [
+   "Siri no longer opens by itself.",
+   "The pointer no longer jumps."
+  ],
+  "zh": [
+   "Siri 不再自己弹出来。",
+   "光标不再乱跳。"
+  ]
+ },
+ {
+  "version": "0.2.5",
+  "en": [
+   "The panel always shows up."
+  ],
+  "zh": [
+   "面板一定会出来。"
+  ]
+ },
+ {
+  "version": "0.2.4",
+  "en": [
+   "One decision for every situation."
+  ],
+  "zh": [
+   "所有情况走同一个判断。"
+  ]
+ },
+ {
+  "version": "0.2.3",
+  "en": [
+   "Fewer pictures, a quieter menu bar."
+  ],
+  "zh": [
+   "少拍图，菜单栏更安静。"
+  ]
+ },
+ {
+  "version": "0.2.2",
+  "en": [
+   "Simplified Chinese.",
+   "Long one-word names stay on one line"
+  ],
+  "zh": [
+   "简体中文界面。",
+   "很长的单个英文名不再从中间断行"
+  ]
+ },
+ {
+  "version": "0.2.1",
+  "en": [
+   "Back on the notch after starting on an external display."
+  ],
+  "zh": [
+   "在外接屏上启动后回到刘海屏。"
+  ]
+ },
+ {
+  "version": "0.2.0",
+  "en": [
+   "The notch opens.",
+   "Three states per item.",
+   "Drag in, drag out.",
+   "Opening a tucked item.",
+   "Putting one item back leaves the others tucked.",
+   "Stands aside on an external display.",
+   "Spill's icon stays in the first slot right of the notch.",
+   "Self-healing.",
+   "Fewer recording indicators.",
+   "Footprint:",
+   "Command line:",
+   "New mark:",
+   "Signed with a Developer ID and notarized."
+  ],
+  "zh": [
+   "刘海会打开。",
+   "每个图标三种状态。",
+   "拖进去，拖出来。",
+   "打开收起的图标。",
+   "放回一个图标，其他收起的不会跟着出来。",
+   "接外接屏时退到一边。",
+   "Spill 的图标固定在刘海右边第一格。",
+   "自我修复。",
+   "少亮录屏指示器。",
+   "占用：",
+   "命令行：",
+   "新标志：",
+   "Developer ID 签名并经 Apple 公证。"
+  ]
+ }
+]

@@ -7,6 +7,8 @@ struct SettingsActions {
     var change: (Entry, Placement) -> Void
     var allowAccessibility: () -> Void
     var allowScreenRecording: () -> Void
+    var showWelcome: () -> Void = {}
+    var showWhatsNew: () -> Void = {}
 }
 
 enum SettingsPage: String, CaseIterable, Identifiable {
@@ -20,6 +22,7 @@ struct SettingsView: View {
     @ObservedObject var library: Library
     var actions: SettingsActions
     @State var page: SettingsPage = .items
+    @ObservedObject private var language = Language.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,7 +33,7 @@ struct SettingsView: View {
                     switch page {
                     case .items: ItemsPage(library: library, actions: actions)
                     case .general: GeneralPage(library: library, actions: actions)
-                    case .about: AboutPage()
+                    case .about: AboutPage(actions: actions)
                     }
                 }
                 .padding(.horizontal, 28)
@@ -40,6 +43,7 @@ struct SettingsView: View {
             }
             .background(Color.paper)
         }
+        .id(language.chinese)
         .frame(minWidth: 700, minHeight: 520)
         .background(Color.paper)
     }
@@ -186,7 +190,10 @@ struct CardRow<Trailing: View>: View {
 struct GeneralPage: View {
     @ObservedObject var library: Library
     var actions: SettingsActions
+    @ObservedObject private var language = Language.shared
+    @ObservedObject private var updater = Updater.shared
     @AppStorage("clickNotch") private var clickNotch = true
+    @AppStorage(Updater.automaticKey) private var autoUpdate = true
     @State private var atLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -201,6 +208,18 @@ struct GeneralPage: View {
             }
             CardRow(title: tr("Open at login"), detail: loginError ?? tr("Start Spill when you log in.")) {
                 Toggle("", isOn: Binding(get: { atLogin }, set: setLogin)).toggleStyle(.switch).labelsHidden()
+            }
+            CardRow(title: tr("Language"), detail: tr("For Spill alone. The Mac's own language stays as it is.")) {
+                Picker(tr("Language"), selection: Binding(get: { language.choice }, set: language.choose)) {
+                    Text(tr("Same as the Mac")).tag(Language.Choice.system)
+                    Text(verbatim: "English").tag(Language.Choice.english)
+                    Text(verbatim: "简体中文").tag(Language.Choice.chinese)
+                }
+                .labelsHidden().fixedSize()
+            }
+            CardRow(title: tr("Update automatically"), detail: tr("The only thing Spill uses the network for. Nothing about you or your Mac is sent.")) {
+                Toggle(tr("Update automatically"), isOn: $autoUpdate).toggleStyle(.switch).labelsHidden()
+                    .onChange(of: autoUpdate) { _, on in if on { Task { await updater.check() } } }
             }
             CardRow(title: tr("Accessibility"),
                     detail: library.permissions.accessibility ? tr("Allowed. Spill can move items and open their menus.")
@@ -232,18 +251,49 @@ struct GeneralPage: View {
 // MARK: - About
 
 struct AboutPage: View {
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+    var actions: SettingsActions
+    @ObservedObject private var updater = Updater.shared
+
+    /// What is true about updates now, and the one thing to do about it.
+    @ViewBuilder private var update: some View {
+        HStack(spacing: 12) {
+            Text(trVersion(Updater.version) + (status.isEmpty ? "" : "  ·  " + status)).foregroundStyle(Color.muted)
+            switch updater.state {
+            case .ready: action(tr("Restart to Update")) { updater.restart() }
+            case .manual: action(tr("Download")) { NSWorkspace.shared.open(Updates.releasesPage) }
+            case .idle, .upToDate, .offline, .failed: action(tr("Check for Updates")) { Task { await updater.check() } }
+            case .checking, .downloading, .installing: ProgressView().controlSize(.mini)
+            }
+        }
+        .font(.system(size: 12))
+    }
+
+    private var status: String {
+        switch updater.state {
+        case .idle: ""
+        case .checking: tr("Checking…")
+        case .upToDate: tr("Up to date")
+        case .downloading(let v): trDownloading(v)
+        case .ready(let v): trReady(v)
+        case .installing: tr("Updating…")
+        case .manual(let v): trAvailable(v)
+        case .offline: tr("Could not reach the update server")
+        case .failed(let why): why
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(nsImage: Art.iconImage(canvas: 256)).resizable().frame(width: 96, height: 96)
+            Image(nsImage: Art.icon).resizable().frame(width: 96, height: 96)
             Text(verbatim: "Spill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink).padding(.top, 14)
-            Text(trVersion(version)).font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 2)
+            update.padding(.top, 4)
             Text(tr("Every menu bar item on a notched Mac, one click away."))
                 .font(.system(size: 13)).foregroundStyle(Color.ink).padding(.top, 14)
             Text(tr("Spill follows the item-moving approach of Ice and Thaw, both GPL-3.0, and is GPL-3.0 too."))
                 .font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 4)
             HStack(spacing: 16) {
+                action(tr("What's New"), actions.showWhatsNew)
+                action(tr("Welcome Guide"), actions.showWelcome)
                 link("GitHub", "https://github.com/realAllenSong/Spill")
                 link(tr("Report an issue"), "https://github.com/realAllenSong/Spill/issues")
             }
@@ -253,7 +303,11 @@ struct AboutPage: View {
     }
 
     private func link(_ title: String, _ url: String) -> some View {
-        Button(title) { NSWorkspace.shared.open(URL(string: url)!) }
+        action(title) { NSWorkspace.shared.open(URL(string: url)!) }
+    }
+
+    private func action(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button(title, action: act)
             .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.seal).underline()
     }
 }

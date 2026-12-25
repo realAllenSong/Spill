@@ -127,15 +127,15 @@ enum Art {
         ctx.restoreGState()
     }
 
-    static func iconImage(canvas: Int) -> NSImage {
-        let size = NSSize(width: canvas, height: canvas)
-        let image = NSImage(size: size, flipped: false) { _ in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            drawIcon(in: ctx, canvas: CGFloat(canvas))
-            return true
-        }
-        return image
-    }
+    /// The icon for the app's own windows. Drawn once at full size into pixels: a shadow's blur does not scale with
+    /// the drawing, so drawn small it would run past the edge and be cut off square.
+    static let icon: NSImage = {
+        guard let ctx = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return NSImage() }
+        drawIcon(in: ctx, canvas: 1024)
+        return ctx.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: 512, height: 512)) } ?? NSImage()
+    }()
 
     /// Writes the app icon as PNG pixels (no scaling of an NSImage, exactly `canvas` pixels square).
     static func writeIconPNG(to url: URL, canvas: Int) throws {

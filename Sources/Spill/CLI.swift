@@ -24,6 +24,7 @@ enum CLI {
                                    back in the menu bar just left of that item
       spill doctor [--json]        permissions and conflicts
       spill render <out.png> [--panel|--settings] [--page items|general|about] [--light|--dark] [--island] [--demo]
+      spill render <out.png> --welcome|--whatsnew|--install
                                    draw the panel or the settings window (--demo: generic sample items) into an image (nothing appears on screen)
       spill                        run the menu bar app
 
@@ -122,6 +123,17 @@ enum CLI {
                     let url = URL(fileURLWithPath: args[1])
                     if args.contains("--mouth") {
                         try Renderer.mouth(island: args.contains("--island"), swallowed: args.contains("--swallowed"), to: url)
+                    } else if args.contains("--install") {
+                        try Renderer.install(failed: args.contains("--failed"), dark: dark, to: url)
+                    } else if args.contains("--whatsnew") {
+                        try Renderer.whatsNew(dark: dark, to: url)
+                    } else if args.contains("--welcome") {
+                        // --step 0…5; --clicks "x,y x,y>x,y" clicks and drags there first (points from the top left).
+                        func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
+                        let clicks = presses(value("--clicks") ?? "")
+                        let model = WelcomeModel(step: value("--step").flatMap(Int.init).flatMap(WelcomeFlow.Step.init(rawValue:)) ?? .language, again: true)
+                        try Renderer.welcome(model, clicks: clicks, dark: dark, to: url)
+                        print("step \(model.flow.step) done \(model.flow.done)")
                     } else if args.contains("--settings") {
                         let height = args.firstIndex(of: "--height").flatMap { args.indices.contains($0 + 1) ? Double(args[$0 + 1]) : nil }
                         try Renderer.settings(library: library, page: page, dark: dark, height: height.map { CGFloat($0) } ?? 580, to: url)
@@ -162,6 +174,19 @@ enum CLI {
             fputs("unknown command \(cmd)\n\n\(usage)\n", stderr)
             return 2
         }
+    }
+
+    private static func presses(_ text: String) -> [(CGPoint, CGPoint)] {
+        func point(_ s: Substring) -> CGPoint? {
+            let n = s.split(separator: ",").compactMap { Double($0) }
+            return n.count == 2 ? CGPoint(x: n[0], y: n[1]) : nil
+        }
+        var out: [(CGPoint, CGPoint)] = []
+        for word in text.split(separator: " ") {
+            let ends = word.split(separator: ">").compactMap(point)
+            if let from = ends.first, let to = ends.last { out.append((from, to)) }
+        }
+        return out
     }
 
     /// Sends a request to the running app, starting it in the background if it is not running.
