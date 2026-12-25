@@ -7,7 +7,7 @@ checks:            # every command must exit 0; the release needs N/N
 artifact: dist/Spill-*.dmg   # built app/dmg/zip, audited by release-hardening's release_check.py
 updater: Sources/Spill/Updater.swift
 quiet_launch: "SPILL_QUIET=1"   # starts without an icon, windows or moves
-mirror_feed: ''
+mirror_feed: https://dl.entropinia.com/spill/latest.json
 brew_cask: realAllenSong/homebrew-tap/Casks/spill.rb
 site_urls:
   - https://realallensong.github.io/Spill/
