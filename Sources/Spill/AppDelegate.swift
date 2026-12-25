@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Self.quiet {
             NSLog("Spill: %@ started quietly", Updater.version)
             Updater.launched()
+            // The windows are made but not shown. With the installer's test home nothing of the user's is touched.
+            if CommandLine.arguments.contains(Installer.installedFlag) { showFirstLook(usedBefore: true) }
             if ProcessInfo.processInfo.environment["SPILL_UPDATE_FEED"] != nil { Updater.shared.start() }
             return
         }
@@ -164,9 +166,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Updater.launched()
         Updater.shared.start()
+        showFirstLook(usedBefore: usedBefore)
+    }
+
+    private func showFirstLook(usedBefore: Bool) {
         let news = WhatsNewStore.due(usedBefore: usedBefore)
-        if usedBefore { defaults.set(true, forKey: Self.welcomeKey) } else { showWelcome() }
-        if !news.isEmpty { showWhatsNew(news) }
+        let look = FirstLook.decide(guideSeen: UserDefaults.standard.bool(forKey: Self.welcomeKey), usedBefore: usedBefore,
+                                    installed: CommandLine.arguments.contains(Installer.installedFlag), hasNews: !news.isEmpty)
+        NSLog("Spill: first look: %@", "\(look)")
+        switch look {
+        case .guide: showWelcome(usedBefore: usedBefore)
+        case .whatsNew: showWhatsNew(news)
+        case .panel: show()
+        case .nothing: break
+        }
     }
 
     // MARK: - The guide and What's New
@@ -175,9 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var welcomeWindow: PaperWindow?
     private var newsWindow: PaperWindow?
 
-    func showWelcome(again: Bool = false) {
+    func showWelcome(fromSettings: Bool = false, usedBefore: Bool = true) {
         if let welcomeWindow { NSApp.activate(); welcomeWindow.makeKeyAndOrderFront(nil); return }
-        let model = WelcomeModel(again: again)
+        let model = WelcomeModel(again: usedBefore)
         let window = PaperWindow(WelcomeView(model: model), title: tr("Welcome to Spill"))
         welcomeWindow = window
         model.allowAccessibility = { [weak self] in self?.openAccessibilitySettings() }
@@ -189,9 +202,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.close()
             UserDefaults.standard.set(true, forKey: Self.welcomeKey)
             // From the sample to the real thing.
-            if !again, model?.flow.page == .settings, AXIsProcessTrusted() { self.show() }
+            if !fromSettings, model?.flow.page == .settings, AXIsProcessTrusted() { self.show() }
         }
         window.onClose = { [weak model] in model?.end() }
+        if Self.quiet { NSLog("Spill: guide window %@", NSStringFromRect(window.frame)); return }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
@@ -202,6 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window = PaperWindow(WhatsNewView(entries: entries) { [weak self] in self?.newsWindow?.close() }, title: tr("What's New"))
         window.onClose = { [weak self] in self?.newsWindow = nil }
         newsWindow = window
+        if Self.quiet { NSLog("Spill: What's New window %@", NSStringFromRect(window.frame)); return }
         window.orderFrontRegardless()
     }
 
@@ -594,7 +609,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 change: { [weak self] entry, placement in self?.change(entry, to: placement) },
                 allowAccessibility: { [weak self] in self?.openAccessibilitySettings() },
                 allowScreenRecording: { [weak self] in self?.openScreenRecordingSettings() },
-                showWelcome: { [weak self] in self?.showWelcome(again: true) },
+                showWelcome: { [weak self] in self?.showWelcome(fromSettings: true) },
                 showWhatsNew: { [weak self] in self?.showWhatsNew(WhatsNewStore.latest) }))
         }
         NSApp.activate()

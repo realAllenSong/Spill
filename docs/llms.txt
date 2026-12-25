@@ -6,7 +6,7 @@
 
 - Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.
 - License: open source, GPL-3.0.
-- Privacy: runs locally. No telemetry, no account. The only network use is looking for and downloading its own updates from GitHub and dl.entropinia.com; nothing about the user or the Mac is sent, and Settings, General turns it off.
+- Privacy: runs locally. No telemetry, no account. The only network use is looking for and downloading its own updates from GitHub, dl.entropinia.com or ModelScope; nothing about the user or the Mac is sent, and Settings, General turns it off.
 - Also works on any display where the menu bar is full, not only notched ones.
 - Three states per menu bar item, set on the Items page of Settings: Menu bar (stays in the menu bar), Spill (tucked away, one click from the panel) or Hidden (tucked away and not listed in the panel either). Clock and Control Center are locked in the menu bar by macOS.
 - The panel lists only the items that are tucked away and never repeats the ones already visible.

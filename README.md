@@ -162,7 +162,7 @@ Pick Bartender or Ice if you want to arrange the whole menu bar in detail. Pick 
 
 **Is it free?** Yes, and open source under the GPL-3.0.
 
-**Does it send anything anywhere?** No. Its only network use is looking for and downloading its own updates, from GitHub and dl.entropinia.com. Those requests say nothing about you or your Mac, there is no telemetry, and Settings, General turns them off.
+**Does it send anything anywhere?** No. Its only network use is looking for and downloading its own updates, from GitHub, dl.entropinia.com or ModelScope. Those requests say nothing about you or your Mac, there is no telemetry, and Settings, General turns them off.
 
 **Why does it need Accessibility?** To read each item's name and to move and click items. Spill does not read other windows or keystrokes; Screen Recording is used only for the pictures of the menu bar items themselves.
 

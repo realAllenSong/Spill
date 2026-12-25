@@ -51,7 +51,7 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// Asks both places at once, and downloads a newer version straight away.
+    /// Asks all three places at once, and downloads a newer version straight away.
     func check() async {
         switch state {
         case .checking, .downloading, .ready, .installing: return
@@ -60,10 +60,11 @@ final class Updater: ObservableObject {
         state = .checking
         async let github = Self.fetch(Self.testFeed ?? Updates.githubAPI)
         async let mirror = Self.testFeed == nil ? Self.fetch(Updates.mirrorManifest) : nil
+        async let modelscope = Self.testFeed == nil ? Self.fetch(Updates.modelscopeManifest) : nil
         let listings = [(await github).flatMap { Self.testFeed == nil ? Updates.github($0) : Self.testListing($0) },
-                        (await mirror).flatMap(Updates.mirror)].compactMap { $0 }
+                        (await mirror).flatMap(Updates.mirror), (await modelscope).flatMap(Updates.modelscope)].compactMap { $0 }
         guard !listings.isEmpty else { state = .offline; return }
-        guard let pick = Updates.pick(listings, mirrorFirst: Updates.mirrorFirst(timeZone: TimeZone.current.identifier)),
+        guard let pick = Updates.pick(listings, inChina: Updates.inChina(timeZone: TimeZone.current.identifier)),
               Updates.shouldOffer(pick.version, current: Self.version, rolledBack: Self.rolledBack) else { state = .upToDate; return }
         guard Self.canSwap else { state = .manual(pick.version); return }
         await download(pick)

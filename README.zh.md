@@ -162,7 +162,7 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 
 **免费吗？** 免费，以 GPL-3.0 开源。
 
-**会往外发数据吗？** 不会。Spill 只在检查和下载自己的更新时联网（GitHub 和 dl.entropinia.com），请求里没有任何关于你或这台 Mac 的信息，也没有统计。可以在设置 → 通用里关掉。
+**会往外发数据吗？** 不会。Spill 只在检查和下载自己的更新时联网（GitHub、dl.entropinia.com 或 ModelScope），请求里没有任何关于你或这台 Mac 的信息，也没有统计。可以在设置 → 通用里关掉。
 
 **为什么要辅助功能权限？** 读图标名字，以及移动、点击图标。Spill 不读其他窗口，也不读键盘输入；录屏权限只用来拍菜单栏图标本身。
 

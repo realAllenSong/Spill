@@ -51,3 +51,16 @@ public struct WelcomeFlow: Equatable, Sendable {
         done = previous == .click
     }
 }
+
+/// What a starting Spill puts on the screen by itself. Never two things at once.
+public enum FirstLook: Equatable, Sendable {
+    case guide, whatsNew, panel, nothing
+
+    /// `installed`: someone has just double-clicked the download, so something must appear. That shows the guide once
+    /// also to people who had Spill before the guide existed; an update that went in by itself never does.
+    public static func decide(guideSeen: Bool, usedBefore: Bool, installed: Bool, hasNews: Bool) -> FirstLook {
+        if !guideSeen, installed || !usedBefore { return .guide }
+        if hasNews { return .whatsNew }
+        return installed ? .panel : .nothing
+    }
+}

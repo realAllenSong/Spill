@@ -2,7 +2,7 @@ import Foundation
 
 /// What one place says the latest release is.
 public struct UpdateListing: Equatable, Sendable {
-    public enum Source: String, Sendable { case github, mirror }
+    public enum Source: String, Sendable { case github, mirror, modelscope }
     public var source: Source
     public var version: String
     public var zip: URL
@@ -29,12 +29,13 @@ public struct UpdatePick: Equatable, Sendable {
 
 /// Which update to take and from where: the updater's rules, without the network, so they can be tested.
 ///
-/// Two places publish the same zip: GitHub Releases and a mirror at dl.entropinia.com. Both are asked and the newest
-/// version either of them lists wins, so a mirror that is behind never hides a release. Every download must match a
+/// Three places publish the same zip: GitHub Releases, a mirror at dl.entropinia.com, and ModelScope, whose servers are
+/// in mainland China. All are asked and the newest version any of them lists wins, so a mirror that is behind never hides a release. Every download must match a
 /// SHA-256; the app also checks that the new version is signed by the same developer before it puts it in.
 public enum Updates {
     public static let githubAPI = URL(string: "https://api.github.com/repos/realAllenSong/Spill/releases/latest")!
     public static let mirrorManifest = URL(string: "https://dl.entropinia.com/spill/latest.json")!
+    public static let modelscopeManifest = URL(string: "https://modelscope.cn/models/oulasong/Spill-Releases/resolve/master/latest.json")!
     public static let releasesPage = URL(string: "https://github.com/realAllenSong/Spill/releases/latest")!
 
     /// GitHub's releases/latest: the asset's own `digest` ("sha256:…") is its checksum.
@@ -50,22 +51,30 @@ public enum Updates {
     }
 
     /// The mirror's latest.json: {"version", "assets": {name: {"url", "sha256"}}}.
-    public static func mirror(_ data: Data) -> UpdateListing? {
-        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let version = (body["version"] as? String).flatMap(version),
-              let assets = body["assets"] as? [String: [String: Any]],
-              let asset = assets.first(where: { isZip($0.key) })?.value,
-              let zip = (asset["url"] as? String).flatMap(URL.init(string:)),
-              zip.scheme == "https", zip.host == "dl.entropinia.com" else { return nil }
-        return UpdateListing(source: .mirror, version: version, zip: zip, sha256: checksum(asset["sha256"] as? String))
+    public static func mirror(_ data: Data) -> UpdateListing? { manifest(data, .mirror) { $0.host == "dl.entropinia.com" } }
+
+    /// ModelScope's, the same with "tag" for the version. Its files must sit in Spill's own repo there.
+    public static func modelscope(_ data: Data) -> UpdateListing? {
+        manifest(data, .modelscope) { $0.host == "modelscope.cn" && $0.path.hasPrefix("/models/oulasong/Spill-Releases/") && !$0.path.contains("..") }
     }
 
-    /// The newest version listed, from every place that has it. GitHub first, or the mirror first where GitHub is slow.
+    private static func manifest(_ data: Data, _ source: UpdateListing.Source, accepts: (URL) -> Bool) -> UpdateListing? {
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let version = ((body["version"] ?? body["tag"]) as? String).flatMap(version),
+              let assets = body["assets"] as? [String: [String: Any]],
+              let asset = assets.first(where: { isZip($0.key) })?.value,
+              let zip = (asset["url"] as? String).flatMap(URL.init(string:)), zip.scheme == "https", accepts(zip) else { return nil }
+        return UpdateListing(source: source, version: version, zip: zip, sha256: checksum(asset["sha256"] as? String))
+    }
+
+    /// The newest version listed, from every place that has it. GitHub, the mirror, ModelScope; the other way round
+    /// in mainland China.
     /// Nil when nobody vouches for the file with a checksum.
-    public static func pick(_ listings: [UpdateListing], mirrorFirst: Bool) -> UpdatePick? {
+    public static func pick(_ listings: [UpdateListing], inChina: Bool) -> UpdatePick? {
         guard let newest = listings.map(\.version).max(by: { isNewer($1, than: $0) }) else { return nil }
         let same = listings.filter { !isNewer(newest, than: $0.version) }
-        let ordered = same.filter { ($0.source == .mirror) == mirrorFirst } + same.filter { ($0.source == .mirror) != mirrorFirst }
+        let order: [UpdateListing.Source] = inChina ? [.modelscope, .mirror, .github] : [.github, .mirror, .modelscope]
+        let ordered = order.flatMap { source in same.filter { $0.source == source } }
         let shared = ordered.lazy.compactMap(\.sha256).first
         let downloads = ordered.compactMap { l in (l.sha256 ?? shared).map { UpdatePick.Download(zip: l.zip, sha256: $0) } }
         return downloads.isEmpty ? nil : UpdatePick(version: newest, downloads: downloads)
@@ -78,7 +87,7 @@ public enum Updates {
     }
 
     /// Mainland China, by the Mac's time zone (nothing is asked over the network for this).
-    public static func mirrorFirst(timeZone: String) -> Bool {
+    public static func inChina(timeZone: String) -> Bool {
         ["Asia/Shanghai", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Urumqi", "Asia/Kashgar", "PRC"].contains(timeZone)
     }
 

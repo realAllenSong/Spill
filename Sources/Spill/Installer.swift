@@ -98,23 +98,37 @@ enum Installer {
         try? await Task.sleep(for: .milliseconds(200))
     }
 
+    /// Tells the installed copy that someone has just double-clicked their way to it, so it shows itself.
+    static let installedFlag = "--installed"
+
+    private static func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
     /// Opens the installed Spill and stays until it is up, so the screen never goes empty in between; then the disk image
     /// is ejected, or the copy in Downloads goes to the Trash (two copies is how people open the wrong one).
     private static func openAndLeave(_ target: URL) async {
         let how = NSWorkspace.OpenConfiguration()
-        how.createsNewApplicationInstance = testFolder != nil
+        // Always a new instance: this installer has the same bundle identifier, so asked to just open Spill, macOS
+        // brings the installer itself forward and the installed copy never starts.
+        how.createsNewApplicationInstance = true
+        how.arguments = [installedFlag]
+        var openAgain = "/usr/bin/open -n \(q(target.path)) --args \(installedFlag)"
         if testFolder != nil {
             how.activates = false
             how.environment = ["SPILL_QUIET": "1"].merging(ProcessInfo.processInfo.environment.filter { $0.key == "CFFIXED_USER_HOME" }) { a, _ in a }
+            openAgain = "/usr/bin/open -g -n " + how.environment.map { "--env " + q("\($0.key)=\($0.value)") }.joined(separator: " ")
+                + " \(q(target.path)) --args \(installedFlag)"
         }
         let opened = try? await NSWorkspace.shared.openApplication(at: target, configuration: how)
-        for _ in 0..<60 where opened?.isFinishedLaunching == false { try? await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<60 where opened?.isFinishedLaunching == false && opened?.isTerminated == false { try? await Task.sleep(for: .milliseconds(50)) }
         try? await Task.sleep(for: .milliseconds(500))
 
         let from = original(Bundle.main.bundleURL).path
-        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         var after = "while /bin/kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do /bin/sleep 0.1; done\n"
-        if opened == nil { after += "/usr/bin/open \(q(target.path))\n" }
+        // Not taken on trust: macOS can end the first start of an app that was just put in place. Looked for by its path,
+        // and opened again until it has been there twice in a row.
+        let running = q("^" + NSRegularExpression.escapedPattern(for: target.appendingPathComponent("Contents/MacOS/Spill").path))
+        after += "(seen=0; for pause in 1 1 2 4 8 15; do if /usr/bin/pgrep -f \(running) >/dev/null; then seen=$((seen+1)); [ $seen = 2 ] && exit; "
+            + "else seen=0; \(openAgain); fi; /bin/sleep $pause; done) &\n"
         if let volume = InstallPlace.volume(of: from) {
             after += "for i in 1 2 3 4 5; do /usr/bin/hdiutil detach \(q(volume)) -quiet && break; /bin/sleep 1; done\n"
         } else if InstallPlace.isDownload(from, home: NSHomeDirectory()) {

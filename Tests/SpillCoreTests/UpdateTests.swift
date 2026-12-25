@@ -32,17 +32,30 @@ final class UpdateTests: XCTestCase {
 
     func testNewestWinsAndAStaleMirrorHidesNothing() {
         let g = Updates.github(github("v0.10.0", digest: sum))!, m = Updates.mirror(mirror("0.9.0", sha: other))!
-        let pick = Updates.pick([m, g], mirrorFirst: true)
+        let pick = Updates.pick([m, g], inChina: true)
         XCTAssertEqual(pick?.version, "0.10.0")
         XCTAssertEqual(pick?.downloads.map(\.sha256), [sum])
     }
 
     func testOrderAndSharedChecksum() {
         let g = Updates.github(github("v0.3.1", digest: nil))!, m = Updates.mirror(mirror("0.3.1", sha: other))!
-        XCTAssertEqual(Updates.pick([g, m], mirrorFirst: false)?.downloads.map(\.zip.host), ["github.com", "dl.entropinia.com"])
-        XCTAssertEqual(Updates.pick([g, m], mirrorFirst: true)?.downloads.map(\.zip.host), ["dl.entropinia.com", "github.com"])
-        XCTAssertEqual(Updates.pick([g, m], mirrorFirst: false)?.downloads.map(\.sha256), [other, other])
-        XCTAssertNil(Updates.pick([g], mirrorFirst: false), "nobody vouches for the file")
+        XCTAssertEqual(Updates.pick([g, m], inChina: false)?.downloads.map(\.zip.host), ["github.com", "dl.entropinia.com"])
+        XCTAssertEqual(Updates.pick([g, m], inChina: true)?.downloads.map(\.zip.host), ["dl.entropinia.com", "github.com"])
+        XCTAssertEqual(Updates.pick([g, m], inChina: false)?.downloads.map(\.sha256), [other, other])
+        XCTAssertNil(Updates.pick([g], inChina: false), "nobody vouches for the file")
+    }
+
+    func testModelScope() {
+        let sha = String(repeating: "a", count: 64)
+        func data(_ url: String) -> Data { Data(#"{"tag":"v0.3.1","assets":{"Spill-0.3.1.dmg":{"url":"x","sha256":"y"},"Spill-0.3.1.zip":{"url":"\#(url)","sha256":"\#(sha)"}}}"#.utf8) }
+        let base = "https://modelscope.cn/models/oulasong/"
+        let m = Updates.modelscope(data(base + "Spill-Releases/resolve/master/v0.3.1/Spill-0.3.1.zip"))
+        XCTAssertEqual(m?.version, "0.3.1"); XCTAssertEqual(m?.sha256, sha)
+        XCTAssertNil(Updates.modelscope(data(base + "Other/resolve/master/v0.3.1/Spill-0.3.1.zip")), "someone else's repo")
+        let g = UpdateListing(source: .github, version: "0.3.1", zip: URL(string: "https://github.com/z")!, sha256: sha)
+        let r = UpdateListing(source: .mirror, version: "0.3.1", zip: URL(string: "https://dl.entropinia.com/z")!, sha256: sha)
+        XCTAssertEqual(Updates.pick([g, r, m!], inChina: true)?.downloads.map(\.zip.host), ["modelscope.cn", "dl.entropinia.com", "github.com"])
+        XCTAssertEqual(Updates.pick([m!, r, g], inChina: false)?.downloads.map(\.zip.host), ["github.com", "dl.entropinia.com", "modelscope.cn"])
     }
 
     func testOffer() {
@@ -132,6 +145,18 @@ final class UpdateTests: XCTestCase {
         XCTAssertEqual(InstallPlace.compare(installed: ("0.2.7", "9"), with: ("0.3.0", "10")), .older)
         XCTAssertEqual(InstallPlace.compare(installed: ("0.3.0", "9"), with: ("0.3.0", "10")), .older)
         XCTAssertEqual(InstallPlace.compare(installed: ("0.4.0", "11"), with: ("0.3.0", "10")), .newer)
+    }
+
+    func testWhatAppearsAtLaunch() {
+        func look(_ seen: Bool, _ used: Bool, _ installed: Bool, _ news: Bool) -> FirstLook {
+            FirstLook.decide(guideSeen: seen, usedBefore: used, installed: installed, hasNews: news)
+        }
+        XCTAssertEqual(look(false, false, true, false), .guide, "a new user")
+        XCTAssertEqual(look(false, false, false, false), .guide, "a new user, from Homebrew")
+        XCTAssertEqual(look(false, true, true, true), .guide, "had Spill before, double-clicked the download")
+        XCTAssertEqual(look(false, true, false, true), .whatsNew, "updated by itself")
+        XCTAssertEqual(look(true, true, true, false), .panel, "double-clicked the same version again")
+        XCTAssertEqual(look(true, true, false, false), .nothing, "an ordinary login")
     }
 
     // MARK: What's new
