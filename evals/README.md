@@ -13,6 +13,7 @@ before and after the wait, and writes `results/footprint-<date>.json`.
 
 | Date | Machine | Menu bar items | Memory | Idle CPU | File |
 |---|---|---|---|---|---|
+| 2026-12-25 | 16-inch MacBook Pro, M3 Max, macOS 15.6, Spill 0.2.7 | 29 | 15 MB | 0.33% (1.00 s of CPU in 300 s) | [footprint-2026-12-25.json](results/footprint-2026-12-25.json) |
 | 2026-11-30 | 16-inch MacBook Pro, M3 Max, macOS 15.6 | 27 | 29 MB | 0.17% (0.50 s of CPU in 300 s) | [footprint-2026-11-30.json](results/footprint-2026-11-30.json) |
 
 Most of the memory is AppKit and SwiftUI themselves. The idle CPU is the 8-second menu bar check, which compares
