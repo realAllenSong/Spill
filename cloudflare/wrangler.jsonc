@@ -1,0 +1,12 @@
+// Serves docs/ (the product site) at spill.entropinia.com. GitHub Pages publishes the same folder as a fallback.
+{
+  "name": "spill",
+  "account_id": "d416698ed73edbaf8477976843f12a56",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../.cf-site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "routes": [{ "pattern": "spill.entropinia.com", "custom_domain": true }]
+}

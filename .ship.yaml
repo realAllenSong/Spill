@@ -10,7 +10,7 @@ quiet_launch: "SPILL_QUIET=1"   # starts without an icon, windows or moves
 mirror_feed: ''
 brew_cask: realAllenSong/homebrew-tap/Casks/spill.rb
 site_urls:
-  - https://realallensong.github.io/Spill/
+  - https://spill.entropinia.com/
 llms_txt: docs/llms.txt
 allow_paths: []    # globs of tracked files allowed to contain /Users/<you>/ paths
 waive: {}          # id: "why, who decided, date" — only with the user's decision
