@@ -29,7 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastRestoreFailure: Date?
     private var fakeNotch: FakeNotchWindow?
 
+    /// `SPILL_QUIET=1`: the app starts and stays running but adds no icon, opens no window, moves nothing and takes
+    /// no clicks or keys. For checking that a build starts without touching the menu bar of whoever is using the Mac.
+    static let quiet = ProcessInfo.processInfo.environment["SPILL_QUIET"] == "1"
+
     func applicationDidFinishLaunching(_ note: Notification) {
+        if Self.quiet { NSLog("Spill: started quietly"); return }
         // Earlier builds pinned the icon at the far right; now it is put in the last slot before the notch at every launch.
         UserDefaults.standard.removeObject(forKey: "NSStatusItem Preferred Position \(autosaveName)")
         UserDefaults.standard.removeObject(forKey: "boundaryPlaced")

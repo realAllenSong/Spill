@@ -1,0 +1,16 @@
+# Release gate for this app: `rosetta ship check` before tagging, `rosetta ship verify` after.
+# The Rosetta skill ship-app explains each field.
+version_file: Resources/Info.plist
+open_source: true
+checks:            # every command must exit 0; the release needs N/N
+  - ~/.rosetta/bin/rosetta guard run --max-gb 4 --timeout 900 -- swift test
+artifact: dist/Spill-*.zip   # built app/dmg/zip, audited by release-hardening's release_check.py
+updater: false     # comes with 0.3.0
+quiet_launch: "SPILL_QUIET=1"   # starts without an icon, windows or moves
+mirror_feed: ''
+brew_cask: realAllenSong/homebrew-tap/Casks/spill.rb
+site_urls:
+  - https://realallensong.github.io/Spill/
+llms_txt: docs/llms.txt
+allow_paths: []    # globs of tracked files allowed to contain /Users/<you>/ paths
+waive: {}          # id: "why, who decided, date" — only with the user's decision

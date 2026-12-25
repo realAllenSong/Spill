@@ -264,8 +264,10 @@ public final class ItemDriver {
     /// every tucked item on show.
     public func dividerWouldHideWantedItems(tucked: Set<CGWindowID> = []) -> Bool {
         guard let did = divider?.windowID, let f = Self.frame(of: did) else { return true }
-        return Enumerator.items(withLabels: false)
-            .contains { $0.state == .visible && !tucked.contains($0.windowID) && f.maxX > $0.frame.minX + 1 }
+        let row = Enumerator.items(withLabels: false).filter { $0.state == .visible }
+        guard let wanted = row.first(where: { !tucked.contains($0.windowID) && f.maxX > $0.frame.minX + 1 }) else { return false }
+        log("closing the divider (\(Int(f.minX))-\(Int(f.maxX))) would hide \(wanted.displayName) at \(Int(wanted.frame.minX)); \(tucked.count) meant to be tucked")
+        return true
     }
 
     /// An item meant to be tucked that is out of sight (under the notch or the app menus) but right of the

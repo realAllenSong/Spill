@@ -6,6 +6,8 @@ What the tests cannot cover is macOS itself. Before a release, on a notched MacB
 
 Watch what Spill does while you go:
 
+To check only that a build starts, without it touching your menu bar, run it with `SPILL_QUIET=1`.
+
 ```sh
 log stream --predicate 'process == "Spill" AND eventMessage CONTAINS "Spill:"' --style compact
 ```
@@ -16,7 +18,7 @@ log stream --predicate 'process == "Spill" AND eventMessage CONTAINS "Spill:"' -
 | 2 | Restart the Mac (Spill opens at login) | Same as 1 |
 | 3 | Sleep (close the lid), wake, unlock | Same layout, no items left out |
 | 4 | Lock the screen, unlock | Same layout |
-| 5 | Connect an external display (lid open or closed) | Items set to Spill come back into the menu bar there; Hidden stay hidden |
+| 5 | Connect an external display (lid open or closed) | Every tucked item is back in the menu bar there, in the order it had on that display; Hidden stay hidden |
 | 6 | Disconnect it | Items set to Spill tucked again within a few seconds |
 | 7 | Quit and reopen an app whose item is set to Spill | Its item is tucked again |
 | 8 | Quit and reopen an app whose item is set to Menu bar | Its item stays in the menu bar |
