@@ -48,6 +48,12 @@ public enum Reconcile {
         case tuck([CGWindowID])
     }
 
+    /// The user is choosing a new place for `item`. A Hidden one stayed behind the divider on an external display, so it does
+    /// not count as let out: set to Spill there, it has yet to come into the menu bar.
+    public static func released(_ before: Set<CGWindowID>, choosing item: MenuBarItem, was old: Placement?) -> Set<CGWindowID> {
+        old == .hidden ? before.subtracting([item.windowID]) : before
+    }
+
     public static func plan(_ look: Look) -> [Step] {
         var steps: [Step] = []
         if !look.iconVisible { steps.append(.placeIcon) }

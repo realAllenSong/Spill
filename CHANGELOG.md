@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+- **A Hidden item set to Spill on an external display shows up there.** Items set to Spill stay in the menu bar while the Mac works on a display without a notch, but one that had been Hidden stayed out of sight until the display was unplugged.
+
 ## 0.4.0 (2026-12-27)
 
 - **Spill works on macOS 26 and macOS 27.** 0.3.0 quit within two seconds of opening on both. Tucking, hiding, opening a tucked item's menu, putting items back, a restarted app and a crowded menu bar are now checked on macOS 15, 26 and 27.

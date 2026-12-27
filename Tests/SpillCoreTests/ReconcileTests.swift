@@ -67,6 +67,15 @@ final class ReconcileTests: XCTestCase {
         XCTAssertEqual(Reconcile.plan(look([other], [:], divider: closedDivider)), [])
     }
 
+    // Hidden on an external display, then set to Spill there: it has not been let out yet, so the divider opens for it.
+    func testHiddenSetToSpillOnAnExternalDisplayComesOut() {
+        let keel = item(1, "keel", x: -4500, state: .hidden)
+        let released = Reconcile.released([1], choosing: keel, was: .hidden)
+        XCTAssertEqual(released, [])
+        XCTAssertEqual(Reconcile.plan(look([keel], [keel.key: .spill], notched: false, divider: closedDivider, released: released)), [.release])
+        XCTAssertEqual(Reconcile.released([1], choosing: keel, was: .menuBar), [1])
+    }
+
     // On an external display Spill stands aside: items set to Spill come back, Hidden ones stay hidden.
     func testExternalDisplayBringsSpillItemsBackAndKeepsHiddenOnesHidden() {
         let keel = item(1, "keel", x: -4500, state: .hidden)

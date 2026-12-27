@@ -624,6 +624,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = entry.item
         guard !library.moving.contains(item.windowID), library.effective(entry) != placement else { return }
         library.moving.insert(item.windowID)
+        released = Reconcile.released(released, choosing: item, was: library.store.placement(for: item))
         Task { @MainActor in
             defer {
                 library.moving.remove(item.windowID)
