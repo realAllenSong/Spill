@@ -3,7 +3,7 @@
 Never run it on a Mac someone is using: it writes permissions, drags menu bar items, switches the display and puts it to
 sleep. It refuses to start outside CI. Each round does one thing and then checks the whole menu bar against what was
 asked for, so a step that quietly undoes an earlier one is caught too."""
-import json, os, platform, plistlib, random, shutil, statistics, sys, time
+import json, os, platform, plistlib, random, re, shutil, statistics, sys, time
 if not os.environ.get("CI"): sys.exit("only on a throwaway machine (CI)")
 from common import *
 
@@ -30,6 +30,41 @@ def states():
     return {n: next((i["state"] for i in found if i.get("bundleID") == f"test.bar.{n.lower()}"), None) for n in NAMES}
 
 
+def explain():
+    """What Spill saw and did, and where everything is, right after something went wrong."""
+    try: lines = open("/tmp/spill.log", errors="replace").read().splitlines()
+    except OSError: lines = []
+    say("   now", time.strftime("%H:%M:%S"), "display", Quartz.CGDisplayBounds(Quartz.CGMainDisplayID()).size.width)
+    for l in lines[-28:]: say("   log", re.sub(r"^\S+ (\S{8})\S* \S+", r"\1", l)[:260])
+    for l in run(X, "list", timeout=30)[1].splitlines(): say("   item", l)
+    # What the user has chosen by now: a choice Spill gave up on must not count against every later round.
+    code, o, e = run(X, "list", "--json", timeout=30)
+    try: snap = json.loads(o)
+    except ValueError: return
+    for i in snap["items"]:
+        n = next((n for n in NAMES if i.get("bundleID") == f"test.bar.{n.lower()}"), None); p = snap["placements"].get(str(i["windowID"]))
+        if n and p and p.lower() != want[n]: say("   Spill has", n, "as", p, "instead of", want[n]); want[n] = p.lower()
+
+
+def allow_pictures():
+    """macOS asks now and then whether an app may go on taking pictures of the screen; answer it like a user would."""
+    run(X, "show"); time.sleep(4); key(53)
+    code, o, e = script('''tell application "System Events"
+        repeat with p in (every process whose name is in {"UserNotificationCenter", "CoreServicesUIAgent", "replayd", "universalAccessAuthWarn", "SystemUIServer", "ScreenCaptureUI"})
+            repeat with w in windows of p
+                if exists button "Allow" of w then
+                    click button "Allow" of w
+                    return "allowed in " & name of p
+                end if
+            end repeat
+        end repeat
+        return "no question"
+    end tell''')
+    say("screen pictures:", o.strip() or e.strip()[:200]); time.sleep(2)
+    big_ones = [w for w in windows() if w["w"] < 400 and w["h"] > 250 and w["owner"] not in ("Spill", "Dock", "Finder")]
+    if big_ones: say("still open:", big_ones[:3])
+
+
 def misplaced():
     """Items that are not where they were asked to be."""
     s = states(); bad = {}
@@ -47,7 +82,7 @@ def rest(what, seconds=30):
         if not misplaced():
             took = time.time() - t; time.sleep(3)
             if not misplaced(): slow[what] = max(slow.get(what, 0), round(took, 1)); return
-        if time.time() - t > seconds: return check(False, f"round {len(log)}: after {what} every item is where it was put", f"{misplaced()} notch={notch} last={log[-6:]}")
+        if time.time() - t > seconds: check(False, f"round {len(log)}: after {what} every item is where it was put", f"{misplaced()} notch={notch} last={log[-6:]}"); return explain()
 
 
 def opened(name):
@@ -137,7 +172,7 @@ run("defaults", "write", ID, "whatsNewSeen", plistlib.load(open(APP + "/Contents
 say(run("swiftc", "-O", "bar.swift", "-o", "/tmp/bar", timeout=300)[2][:300])
 for n in NAMES + [f"Crowded Item {i:02}" for i in range(14)]: make(n)
 for n in NAMES: start(n); time.sleep(0.7)
-time.sleep(3); launch(); time.sleep(4); rest("the start")
+time.sleep(3); launch(); time.sleep(4); allow_pictures(); rest("the start")
 
 # The last third stays in one launch, so that growth over time can be seen.
 end = time.time() + MINUTES * 60; ways = [place] * 5 + [menu] * 4 + [panel] * 3 + [settings] * 2 + [restart_app] * 3 + [display] * 2 + [crowd, sleep, mode]
@@ -149,7 +184,7 @@ while time.time() < end and len(wrong) < 8:
     if wrong and len(wrong) == 1: picture("first-failure")
 
 last = samples[len(samples) - 1 - samples[::-1].index(None) + 1:]
-say(f"{len(log)} rounds; slowest:", slow); say("last launch:", len(last), "rounds, from", last[:1], "to", last[-1:])
+say(f"{len(log)} rounds; slowest:", slow); say("last launch:", len(last), "rounds; memory", [round(x["memory_mb"]) for x in last[::4]], "to", last[-1:])
 check(len(log) >= 25, "enough rounds ran", len(log))
 if len(last) >= 9: g = grown(last); check(all(g[k] <= GROWTH[k] for k in GROWTH), "nothing keeps growing", g)
 check(quit_app("Spill"), "it quits at the end"); time.sleep(3)
