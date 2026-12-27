@@ -10,6 +10,8 @@ stability:         # the built app used over and over
   - python3 scripts/mac-check/passed.py   # tucking, menus, displays, sleep on clean Macs (macOS 15, 26, 27): a green run on these sources
 # Dependencies: the app has none (only Apple's frameworks; Package.swift lists no package), so `rosetta ship deps` finds no lock
 # file. By hand before a release: the build's deprecation warnings, and the versions in .github/workflows and scripts/dmg.sh.
+# dmgbuild stays at 1.6.5: 2.0.0 no longer writes the background picture's bookmark (pBBk) into the disk image, and 1.6.5 has no
+# known advisory. Look at the opened disk image before moving on.
 watch_repos: []
 artifact: dist/Spill-*.dmg   # built app/dmg/zip, audited by release-hardening's release_check.py
 updater: Sources/Spill/Updater.swift
