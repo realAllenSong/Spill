@@ -113,7 +113,7 @@ def commands(exe: Path, env: dict, work: Path, rounds: int = 12) -> list[str]:
         r = call(*args)
         if r and r.returncode not in (1, 2):
             bad.append(f"`spill {' '.join(args)}` ended with {r.returncode}")
-    for page in (["--panel"], ["--settings", "--page", "items"], ["--welcome", "--step", "1"]):
+    for page in (["--panel"], ["--settings", "--page", "items"], ["--whatsnew"]):
         seen = set()
         for i in range(3):
             out = work / f"{page[0][2:]}{i}.png"
