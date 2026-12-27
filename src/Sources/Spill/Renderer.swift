@@ -64,10 +64,14 @@ enum Renderer {
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         }
         for (from, to) in clicks {
-            let path: [(NSEvent.EventType, CGPoint)] = [(.leftMouseDown, from)]
-                + (from == to ? [] : (1...8).map { i in
-                    (.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * Double(i) / 8, y: from.y + (to.y - from.y) * Double(i) / 8)) })
-                + [(.leftMouseUp, to)]
+            var path: [(NSEvent.EventType, CGPoint)] = [(.leftMouseDown, from)]
+            if from != to {
+                for i in 1...8 {
+                    let part = CGFloat(i) / 8
+                    path.append((.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)))
+                }
+            }
+            path.append((.leftMouseUp, to))
             for (type, p) in path {
                 if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(e) }
