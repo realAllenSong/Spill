@@ -38,9 +38,9 @@ Everything stays on your Mac: no telemetry, no account. Spill uses the network o
 
 Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use Settings, General.
 
-## What's new in 0.3.0
+## What's new in 0.4.0
 
-Spill updates itself, with a "Restart to Update" when a new version is ready and the old one put back if it does not start. The download installs with a double-click, a short guide shows the basics on first launch, and Settings has a language choice.
+Spill works on macOS 26 and macOS 27. Earlier versions quit right after opening there.
 
 Every release: [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases).
 
@@ -141,7 +141,8 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 - **No room, no move.** If the menu bar is so full that nothing fits right of the notch, Spill presses the item where it is and its menu may open under the notch.
 - **Accessibility is required.** Without it Spill can list items but not move or open them.
 - **The recording indicator.** With Screen Recording allowed, macOS shows its purple indicator for about 10 seconds when Spill takes pictures: at launch, and while the panel is open.
-- **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested. The release build is Apple silicon only.
+- **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). On macOS 26 and 27 it is tested on virtual Macs with a stand-in notch, not yet on a MacBook with a real one. The release build is Apple silicon only.
+- **The « on macOS 27.** While anything is tucked, macOS shows its own « at the left edge of the menu bar. Spill cannot remove it.
 - **One manager at a time.** Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.
 
 ## Compared with other tools

@@ -205,13 +205,18 @@ final class PictureCache: @unchecked Sendable {
         }
         lock.unlock()
         var image: NSImage?
-        if let cg = Capture.image(windowID: item.windowID) {
+        if let cg = Capture.image(of: item) {
             let picture = NSImage(cgImage: cg, size: item.frame.size)
             // A silhouette is redrawn in ink, so it reads on light and dark paper; coloured icons stay as they are.
             picture.isTemplate = Capture.isMonochrome(cg)
             image = picture
         }
         lock.lock()
+        // On macOS 27 only an item in view can be pictured: keep the picture it had, and look again once it is back.
+        if image == nil, SharedBar.isUsed, !item.isOnScreen {
+            defer { lock.unlock() }
+            return shots[item.windowID]?.image
+        }
         // An item that draws nothing (an app still starting, an empty status window) is remembered too, and
         // tried again only as the panel opens: retrying it on every background read lit the indicator each time.
         shots[item.windowID] = Shot(image: image, look: look)
@@ -222,7 +227,7 @@ final class PictureCache: @unchecked Sendable {
 
     /// Captures the item again whatever was taken before; nil (and the old picture kept) when it draws nothing.
     func retake(_ item: MenuBarItem) -> NSImage? {
-        guard let cg = Capture.image(windowID: item.windowID) else { return nil }
+        guard let cg = Capture.image(of: item) else { return nil }
         // Sized from the capture itself: a label that grew or shrank since the last read keeps its proportions.
         let scale = max(1, CGFloat(cg.height) / max(item.frame.height, 1))
         let picture = NSImage(cgImage: cg, size: CGSize(width: CGFloat(cg.width) / scale, height: CGFloat(cg.height) / scale))

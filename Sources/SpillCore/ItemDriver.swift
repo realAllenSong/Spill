@@ -8,6 +8,8 @@ import CoreGraphics
 public protocol DividerControl: AnyObject {
     /// The divider's window, once it exists.
     var windowID: CGWindowID? { get }
+    /// The rest of the divider where one piece may not be wide enough (macOS 27), in order from the first one leftwards.
+    var moreWindowIDs: [CGWindowID] { get }
     var isOpen: Bool { get }
     func setOpen(_ open: Bool)
 }
@@ -79,6 +81,12 @@ public final class ItemDriver {
         if item.state == .visible {
             await click(item, button: button)
             return .clicked
+        }
+
+        if SharedBar.isUsed {
+            // Nothing has to move: the item opens its menu from behind the «.
+            lastSyntheticEvent = Date()
+            return button == .right && AXExtras.showMenu(item) || AXExtras.press(item) ? .pressedInPlace : .failed
         }
 
         let back: Back
@@ -162,7 +170,29 @@ public final class ItemDriver {
         }
         guard let item = Enumerator.item(windowID: windowID) else { return false }
         log("tucking \(item.displayName)")
-        return await move(item, to: .leftOf(did))
+        return await move(item, to: .leftOf(leftEnd(of: divider) ?? did))
+    }
+
+    /// The leftmost piece of the divider that is in its place next to the others.
+    private func leftEnd(of divider: DividerControl) -> CGWindowID? {
+        guard var last = divider.windowID else { return nil }
+        for id in divider.moreWindowIDs {
+            guard let f = Self.frame(of: id), let right = Self.frame(of: last), abs(f.maxX - right.minX) < 2 else { break }
+            last = id
+        }
+        return last
+    }
+
+    /// Lines the other pieces of the divider up left of the first one, so that nothing sits between them.
+    private func gatherPieces(of divider: DividerControl) async {
+        guard var last = divider.windowID else { return }
+        for id in divider.moreWindowIDs {
+            guard let f = Self.frame(of: id) else { return }
+            let piece = MenuBarItem(windowID: id, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill's divider",
+                                    frame: f, isOnScreen: true, state: .visible)
+            guard await move(piece, to: .leftOf(last)) else { return }
+            last = id
+        }
     }
 
     /// Brings a tucked item back into the menu bar for good (it takes the place of whatever macOS has room for).
@@ -176,6 +206,7 @@ public final class ItemDriver {
         let items = Enumerator.items()
         guard let item = items.first(where: { $0.windowID == windowID }) else { return false }
         if item.state == .visible { return true }
+        if SharedBar.isUsed { return await untuckByHand(item, before: before) }
         if await bringIntoView(item, items: items, preferring: before) != nil { return true }
         // An app that has been idle sometimes ignores a whole round of drags; one more after a pause.
         try? await Task.sleep(for: .milliseconds(400))
@@ -183,6 +214,21 @@ public final class ItemDriver {
         guard let now = again.first(where: { $0.windowID == windowID }) else { return false }
         if now.state == .visible { return true }
         return await bringIntoView(now, items: again, preferring: before) != nil
+    }
+
+    /// macOS 27: the divider opens so that the item is in view, and it is dragged over to the divider's right.
+    private func untuckByHand(_ item: MenuBarItem, before: CGWindowID?) async -> Bool {
+        guard let divider, let did = divider.windowID else { return false }
+        let wasOpen = divider.isOpen
+        divider.setOpen(true)
+        defer { divider.setOpen(wasOpen) }
+        guard await waitUntil({ Self.isOnScreen(item.windowID) }, timeout: .seconds(2)) else {
+            log("no room to show \(item.displayName)")
+            return false
+        }
+        await settle()
+        if let before, Self.isOnScreen(before) { return await move(item, to: .leftOf(before)) }
+        return await move(item, to: .rightOf(did))
     }
 
     /// Waits until the window list holds still. While the menu bar rearranges, macOS reports most items as not drawn for
@@ -280,15 +326,23 @@ public final class ItemDriver {
 
     /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
     public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
-        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen, let did = divider.windowID,
-              let f = Self.frame(of: did) else { return false }
+        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen else { return false }
         busy = true
         defer { busy = false }
+        // A new item's window belongs to Control Center on macOS 26 and shows up a moment after the item does.
+        guard await waitUntil({ divider.windowID.flatMap(Self.frame(of:)) != nil }, timeout: .seconds(3)),
+              let did = divider.windowID, let f = Self.frame(of: did) else {
+            log("the divider has no window")
+            return false
+        }
         // The window list can still show an item where it was a moment ago, and the divider then lands in the
         // wrong slot: look again and correct it rather than leave it in the middle of the row.
         for _ in 0..<3 {
             await settle()
-            if await placeDividerOnce(did, frame: Self.frame(of: did) ?? f, iconWindowID: iconWindowID, tucked: tucked) { return true }
+            if await placeDividerOnce(did, frame: Self.frame(of: did) ?? f, iconWindowID: iconWindowID, tucked: tucked) {
+                await gatherPieces(of: divider)
+                return true
+            }
         }
         return false
     }
@@ -408,11 +462,19 @@ public final class ItemDriver {
     }
 
     /// Whether a status window is really drawn (not hidden behind the app menus or pushed off screen).
-    static func isOnScreen(_ windowID: CGWindowID) -> Bool {
-        Enumerator.windows().first { $0.windowID == windowID }?.isOnScreen ?? false
+    public static func isOnScreen(_ windowID: CGWindowID) -> Bool {
+        if SharedBar.isUsed {
+            if let kind = OwnItems.kind(of: windowID) { return OwnItems.frame(kind).map(SharedBar.isShown(own:)) ?? false }
+            return SharedBar.item(windowID)?.isShown ?? false
+        }
+        return Enumerator.windows().first { $0.windowID == windowID }?.isOnScreen ?? false
     }
 
     public static func frame(of windowID: CGWindowID) -> CGRect? {
+        if SharedBar.isUsed {
+            if let kind = OwnItems.kind(of: windowID) { return OwnItems.frame(kind) }
+            return SharedBar.item(windowID)?.frame
+        }
         if let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
            let entry = list.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(windowID) }),
            let dict = entry[kCGWindowBounds as String] as? NSDictionary,
@@ -454,6 +516,7 @@ public final class ItemDriver {
         case .leftOf: CGPoint(x: targetFrame.minX, y: targetFrame.midY)
         case .rightOf: CGPoint(x: targetFrame.maxX, y: targetFrame.midY)
         }
+        if SharedBar.isUsed { return await dragByHand(item, to: destination) }
         guard let source = CGEventSource(stateID: .hidSystemState) else { return false }
         Self.permitAllEvents()
 
@@ -462,22 +525,73 @@ public final class ItemDriver {
             if let cursor { CGWarpMouseCursorPosition(cursor) }
         }
 
+        // On macOS 26 the window belongs to Control Center and the item to its app; the attempts alternate between them.
+        let owners = Self.eventOwners(of: item)
         for attempt in 1...4 {
+            let pid = owners[(attempt - 1) % owners.count]
             guard
                 let down = Self.event(.leftMouseDown, at: CGPoint(x: 20_000, y: 20_000), windowID: item.windowID,
-                                      pid: item.pid, flags: .maskCommand, clickState: 0, source: source),
-                let up = Self.event(.leftMouseUp, at: end, windowID: targetID, pid: item.pid, flags: [],
+                                      pid: pid, flags: .maskCommand, clickState: 0, source: source),
+                let up = Self.event(.leftMouseUp, at: end, windowID: targetID, pid: pid, flags: [],
                                     clickState: 0, source: source)
             else { log("move: could not build events"); return false }
-            await scramble(down, pid: item.pid)
+            await scramble(down, pid: pid)
             await waitForFrameChange(item.windowID, from: start)
-            await scramble(up, pid: item.pid)
+            await scramble(up, pid: pid)
             await waitForFrameChange(item.windowID, from: start)
             if let now = Self.frame(of: item.windowID), now != start { return true }
             log("move attempt \(attempt) of \(item.displayName) did not take; retrying")
             await wakeUp(item, source: source)
         }
         return false
+    }
+
+    /// macOS 27: there is no window to address, so the item is Command-dragged the way a hand does it, with the real
+    /// pointer, which goes back where it was. Only an item in view can be picked up.
+    private func dragByHand(_ item: MenuBarItem, to destination: Geometry.ReturnDestination) async -> Bool {
+        let targetID: CGWindowID = switch destination { case .leftOf(let id), .rightOf(let id): id }
+        func inPlace() -> Bool {
+            guard let me = Self.frame(of: item.windowID), let it = Self.frame(of: targetID) else { return false }
+            return switch destination {
+            case .leftOf: abs(me.maxX - it.minX) < 2
+            case .rightOf: abs(me.minX - it.maxX) < 2
+            }
+        }
+        if inPlace() { return true }
+        guard let source = CGEventSource(stateID: .hidSystemState) else { return false }
+        Self.permitAllEvents()
+        let cursor = CGEvent(source: nil)?.location
+        defer { if let cursor { CGWarpMouseCursorPosition(cursor) } }
+        for attempt in 1...3 {
+            guard let from = Self.frame(of: item.windowID), let target = Self.frame(of: targetID), Self.isOnScreen(item.windowID) else {
+                log("\(item.displayName) is out of view and cannot be picked up")
+                return false
+            }
+            let start = CGPoint(x: from.midX, y: from.midY)
+            let end = CGPoint(x: { if case .leftOf = destination { target.minX - 3 } else { target.maxX + 3 } }(), y: from.midY)
+            func send(_ type: CGEventType, _ point: CGPoint) async {
+                let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+                event?.flags = .maskCommand
+                lastSyntheticEvent = Date()
+                event?.post(tap: .cghidEventTap)
+                try? await Task.sleep(for: .milliseconds(15))
+            }
+            await send(.mouseMoved, start)
+            await send(.leftMouseDown, start)
+            for step in 1...8 { await send(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 8, y: start.y)) }
+            try? await Task.sleep(for: .milliseconds(80))
+            await send(.leftMouseUp, end)
+            if await waitUntil({ inPlace() }, timeout: .milliseconds(1200)) { return true }
+            log("drag attempt \(attempt) of \(item.displayName) did not take")
+        }
+        return false
+    }
+
+    /// The processes a synthetic event for this item can be addressed to.
+    private static func eventOwners(of item: MenuBarItem) -> [pid_t] {
+        guard #available(macOS 26, *), let host = Enumerator.windows().first(where: { $0.windowID == item.windowID })?.pid,
+              host != item.pid else { return [item.pid] }
+        return [host, item.pid]
     }
 
     private func waitForFrameChange(_ windowID: CGWindowID, from start: CGRect, timeout: Duration = .milliseconds(120)) async {
@@ -505,6 +619,10 @@ public final class ItemDriver {
 
     func click(_ item: MenuBarItem, button: CGMouseButton) async {
         guard let source = CGEventSource(stateID: .hidSystemState), let f = Self.frame(of: item.windowID) else { return }
+        if SharedBar.isUsed {
+            _ = button == .right && AXExtras.showMenu(item) || AXExtras.press(item)
+            return
+        }
         Self.permitAllEvents()
         let p = CGPoint(x: f.midX, y: f.midY)
         let (downType, upType): (CGEventType, CGEventType) = switch button {

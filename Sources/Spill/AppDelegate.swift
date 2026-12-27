@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.autosaveName = autosaveName
+        OwnItems.register(statusItem, as: .icon)
         if let button = statusItem.button {
             button.image = Art.glyph()
             button.image?.accessibilityDescription = "Spill"
@@ -237,12 +238,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Where the icon lives
 
-    private var iconWindowID: CGWindowID? { statusItem.button?.window.map { CGWindowID($0.windowNumber) } }
+    private var iconWindowID: CGWindowID? { OwnItems.windowID(.icon) }
 
     /// The icon goes in the last slot before the notch (macOS does not remember a position set by a synthetic
     /// drag, so this runs at every launch, and again whenever the notch swallows the icon).
     private func placeIconIfNeeded() async {
-        guard AXIsProcessTrusted(), let id = iconWindowID else { return }
+        guard AXIsProcessTrusted() else { return }
+        for _ in 0..<30 where iconWindowID == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        guard let id = iconWindowID else { return }
         _ = await ItemDriver.shared.placeIcon(iconWindowID: id)
     }
 
@@ -459,8 +462,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Whether the icon is drawn: not under the notch, not pushed off the screen, not hidden behind the app menus.
     private func iconIsVisible() -> Bool {
-        guard let id = iconWindowID, let w = Enumerator.windows().first(where: { $0.windowID == id }) else { return false }
-        return Geometry.state(frame: w.frame, isOnScreen: w.isOnScreen, displays: Enumerator.displays()) == .visible
+        guard let id = iconWindowID, let frame = ItemDriver.frame(of: id) else { return false }
+        return Geometry.state(frame: frame, isOnScreen: ItemDriver.isOnScreen(id), displays: Enumerator.displays()) == .visible
     }
 
     /// The icon's centre x in screen coordinates and its screen, if the icon is in view.

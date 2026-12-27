@@ -57,7 +57,9 @@ public enum Enumerator {
     public static func items(withLabels: Bool = true, displays given: [DisplayGeometry]? = nil) -> [MenuBarItem] {
         let displays = given ?? displays()
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        let records = Geometry.withoutGhosts(windows().filter { Geometry.isStatusItem($0, ownPID: ownPID) })
+        if SharedBar.isUsed { return sharedItems(everyApp: withLabels, displays: displays, ownPID: ownPID) }
+        let ownWindows = OwnItems.hostedIDs.get()
+        let records = Geometry.withoutGhosts(windows().filter { Geometry.isStatusItem($0, ownPID: ownPID) && !ownWindows.contains($0.windowID) })
         var labels: [pid_t: [AXExtra]] = [:]
         if withLabels, AXIsProcessTrusted() {
             for pid in Set(records.map(\.pid)) { labels[pid] = AXExtras.extras(pid: pid) }
@@ -71,6 +73,11 @@ public enum Enumerator {
         return records.map { r in
             var pid = r.pid
             var app = r.ownerName
+            if !withLabels, let known = Hosted.shared.owner(of: r.windowID) {
+                // macOS 26: the window is Control Center's; the last full read told whose item it is.
+                pid = known.pid
+                app = known.app
+            }
             var match = labels[r.pid]?.first { AXExtras.matches($0.frame, r.frame) }
             if match == nil, #available(macOS 26, *) {
                 for (otherPID, extras) in labels where otherPID != r.pid {
@@ -82,6 +89,7 @@ public enum Enumerator {
                     }
                 }
             }
+            if withLabels, pid != r.pid { Hosted.shared.note(r.windowID, pid: pid, app: app) }
             let running = NSRunningApplication(processIdentifier: pid)
             return MenuBarItem(
                 windowID: r.windowID, pid: pid, app: app,
@@ -89,6 +97,28 @@ public enum Enumerator {
                 name: match?.label, identifier: match?.identifier,
                 frame: r.frame, isOnScreen: r.isOnScreen,
                 state: Geometry.state(frame: r.frame, isOnScreen: r.isOnScreen, displays: displays)
+            )
+        }
+        .sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }
+    }
+
+    /// Which app each of Control Center's windows shows an item of (macOS 26).
+    private final class Hosted: @unchecked Sendable {
+        static let shared = Hosted()
+        private let lock = NSLock()
+        private var owners: [CGWindowID: (pid: pid_t, app: String)] = [:]
+        func owner(of id: CGWindowID) -> (pid: pid_t, app: String)? { lock.withLock { owners[id] } }
+        func note(_ id: CGWindowID, pid: pid_t, app: String) { lock.withLock { owners[id] = (pid, app) } }
+    }
+
+    /// The items on macOS 27 (see `SharedBar`).
+    private static func sharedItems(everyApp: Bool, displays: [DisplayGeometry], ownPID: pid_t) -> [MenuBarItem] {
+        SharedBar.items(everyApp: everyApp, without: ownPID).map { item in
+            let running = NSRunningApplication(processIdentifier: item.pid)
+            return MenuBarItem(
+                windowID: item.id, pid: item.pid, app: running?.localizedName ?? "?", bundleID: running?.bundleIdentifier,
+                name: item.label, identifier: item.identifier, frame: item.frame, isOnScreen: item.isShown,
+                state: item.isShown ? Geometry.state(frame: item.frame, isOnScreen: true, displays: displays) : .hidden
             )
         }
         .sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }
@@ -155,8 +185,12 @@ public enum AXExtras {
         AXUIElementSetMessagingTimeout(app, 0.2)
         guard let bar: AXUIElement = attribute(app, "AXExtrasMenuBar") else { return [] }
         let kids: [AXUIElement] = attribute(bar, kAXChildrenAttribute) ?? []
-        return kids.compactMap { el in
-            guard let f = frame(of: el) else { return nil }
+        return kids.compactMap { kid in
+            guard let f = frame(of: kid) else { return nil }
+            // On macOS 27 the system's own items come wrapped in a group that carries no name.
+            let role: String? = SharedBar.isUsed ? attribute(kid, kAXRoleAttribute) : nil
+            let inside: [AXUIElement] = role == kAXGroupRole ? attribute(kid, kAXChildrenAttribute) ?? [] : []
+            let el = inside.first ?? kid
             let label: String? = [attribute(el, kAXDescriptionAttribute), attribute(el, kAXTitleAttribute),
                                   attribute(el, kAXHelpAttribute)]
                 .compactMap { (s: String?) in s }
@@ -173,8 +207,21 @@ public enum AXExtras {
     /// AXPress on the item, wherever it is. Used when the item cannot be brought into view.
     @discardableResult
     public static func press(_ item: MenuBarItem) -> Bool {
-        guard let el = extras(pid: item.pid).first(where: { matches($0.frame, item.frame) })?.element else { return false }
-        return AXUIElementPerformAction(el, kAXPressAction as CFString) == .success
+        perform(kAXPressAction, on: item)
+    }
+
+    /// The menu a right click opens, where the item offers it.
+    static func showMenu(_ item: MenuBarItem) -> Bool { perform(kAXShowMenuAction, on: item) }
+
+    private static func perform(_ action: String, on item: MenuBarItem) -> Bool {
+        let found = SharedBar.isUsed ? SharedBar.item(item.windowID)?.element
+            : extras(pid: item.pid).first(where: { matches($0.frame, item.frame) })?.element
+        guard let el = found else { return false }
+        guard SharedBar.isUsed else { return AXUIElementPerformAction(el, action as CFString) == .success }
+        AXUIElementSetMessagingTimeout(el, 0.5)
+        // An app that opens a menu answers only once the menu has closed: no answer in time means it opened.
+        let result = AXUIElementPerformAction(el, action as CFString)
+        return result == .success || result == .cannotComplete
     }
 }
 

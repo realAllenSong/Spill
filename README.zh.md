@@ -38,9 +38,9 @@ Spill 是给带刘海的 MacBook 用的菜单栏应用。图标太多时，macOS
 
 Spill 有英文和简体中文界面，跟随系统语言。想只让 Spill 用某种语言，到 Spill 的设置 → 通用里选。
 
-## 0.3.0 新功能
+## 0.4.0 新功能
 
-Spill 会自己更新：新版本准备好后给一个「重启以更新」，万一打不开，会自动换回旧版本。下载后双击就能安装，第一次打开有个简短的引导，设置里可以选语言。
+Spill 可以在 macOS 26 和 macOS 27 上用了。之前的版本在这两个系统上一打开就会退出。
 
 每个版本的详细内容：[更新日志](CHANGELOG.zh.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases)。
 
@@ -141,7 +141,8 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 - **没地方就挪不了。** 菜单栏满到刘海右边一格都没有时，Spill 只能原地按下这个图标，菜单可能会在刘海下面打开。
 - **必须给辅助功能权限。** 没有它，Spill 只能列出图标，不能移动和打开。
 - **录屏指示器。** 允许录屏后，Spill 拍图标图片时 macOS 会亮约 10 秒的紫色指示器：启动时一次，以及面板开着的时候。
-- **只在一台机器上测过。** 构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没测过。发布版只支持 Apple 芯片。
+- **只在一台机器上测过。** 构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 和 27 是在虚拟 Mac 上用模拟的刘海测的，还没在带真刘海的 MacBook 上测过。发布版只支持 Apple 芯片。
+- **macOS 27 上的 «。** 只要有图标收起来，系统就会在菜单栏左边显示自己的 «，Spill 去不掉它。
 - **一次只用一个管理工具。** 不要和 Bartender、Ice、Thaw、Hidden Bar 同时运行。
 
 ## 和其他工具比
