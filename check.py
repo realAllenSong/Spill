@@ -4,7 +4,7 @@ from common import *
 
 URL = "https://github.com/realAllenSong/Spill/releases/download/v0.3.0/Spill-0.3.0.zip"
 ID = "com.entropinia.spill"; app = install(URL, "Spill"); X = app + "/Contents/MacOS/Spill"
-NAMES = ["Alpha", "Bravo", "Charlie", "Delta"]
+NAMES = ["Aqx", "Bqx", "Cqx", "Dqx"]
 
 
 def grant():
@@ -59,6 +59,8 @@ def bar():
     say(run("swiftc", "-O", "bar.swift", "-o", "/tmp/bar", timeout=300)[2][:300])
     for n in NAMES: make(n); start(n); time.sleep(0.7)
     time.sleep(3); show_all("before Spill"); say(run(X, "doctor")[1])
+    say("   an item's own window number:", {n: open(f"/tmp/win-{n}.log").read() for n in NAMES if os.path.exists(f"/tmp/win-{n}.log")})
+    bar_rows = [w for w in windows(seen=False) if w["y"] < 5 and w["h"] < 45 and w["w"] < 400]; say("   menu bar windows:", [(w["owner"], w["name"], w["layer"], w["x"], w["w"], w["on"]) for w in bar_rows][:24])
     check(all(state(n) for n in NAMES), "every item is found by name", {n: state(n) for n in NAMES})
     run("open", "-g", app); time.sleep(8); picture("2-running"); show_all("with Spill")
     if big("Spill"): say("   window at launch:", big("Spill")); key(53); time.sleep(1)
@@ -67,32 +69,32 @@ def bar():
 
 def tuck():
     """tuck one, hide one"""
-    say(run(X, "place", "Bravo", "spill")[1].strip()); time.sleep(6); say(run(X, "place", "Charlie", "hidden")[1].strip()); time.sleep(6)
+    say(run(X, "place", "Bqx", "spill")[1].strip()); time.sleep(6); say(run(X, "place", "Cqx", "hidden")[1].strip()); time.sleep(6)
     show_all("after"); picture("3-tucked")
-    check(state("Bravo") not in (None, "visible"), "Bravo is tucked", state("Bravo")); check(state("Charlie") not in (None, "visible"), "Charlie is hidden", state("Charlie"))
-    check(state("Alpha") == "visible" and state("Delta") == "visible", "the others stay", (state("Alpha"), state("Delta")))
+    check(state("Bqx") not in (None, "visible"), "Bqx is tucked", state("Bqx")); check(state("Cqx") not in (None, "visible"), "Cqx is hidden", state("Cqx"))
+    check(state("Aqx") == "visible" and state("Dqx") == "visible", "the others stay", (state("Aqx"), state("Dqx")))
 
 
 def menu():
     """open the menu of the tucked one"""
-    n = opened("Bravo"); say(run(X, "click", "Bravo")[1].strip()); ok = wait(lambda: opened("Bravo") > n, 12, 0.2); picture("4-menu")
-    check(ok, "its menu opens"); key(53); check(wait(lambda: state("Bravo") not in (None, "visible"), 15, 1), "it goes back afterwards", state("Bravo"))
-    n = opened("Alpha"); run(X, "click", "Alpha"); check(wait(lambda: opened("Alpha") > n, 12, 0.2), "a visible item's menu opens too"); key(53); time.sleep(1)
+    n = opened("Bqx"); say(run(X, "click", "Bqx")[1].strip()); ok = wait(lambda: opened("Bqx") > n, 12, 0.2); picture("4-menu")
+    check(ok, "its menu opens"); key(53); check(wait(lambda: state("Bqx") not in (None, "visible"), 15, 1), "it goes back afterwards", state("Bqx"))
+    n = opened("Aqx"); run(X, "click", "Aqx"); check(wait(lambda: opened("Aqx") > n, 12, 0.2), "a visible item's menu opens too"); key(53); time.sleep(1)
 
 
 def panel():
     """the panel and Settings"""
     before = {w["id"] for w in windows("Spill")}; run(X, "show"); time.sleep(3); picture("5-panel")
     new = [w for w in windows("Spill") if w["id"] not in before or (w["w"] > 120 and w["h"] > 60)]; check(new, "the panel opens", new[:3]); key(53); time.sleep(2)
-    run(X, "settings"); check(wait(lambda: big("Spill"), 10), "Settings opens"); time.sleep(3); picture("6-settings"); close_window("Spill"); time.sleep(2)
+    run(X, "settings"); check(wait(lambda: big("Spill"), 10), "Settings opens"); time.sleep(3); picture("6-settings"); say("   windows:", script('tell application "System Events" to tell process "Spill" to get {name, subrole} of every window')[1:]); say("   close:", close_window("Spill")); time.sleep(3)
     check(not big("Spill"), "Settings closes"); check(pids("Spill"), "Spill keeps running")
 
 
 def restart():
     """an app restarts, items come back"""
-    run("pkill", "-x", "Bravo"); time.sleep(2); start("Bravo"); time.sleep(3)
-    check(wait(lambda: state("Bravo") not in (None, "visible"), 20, 1), "a restarted app's item is tucked again", state("Bravo"))
-    run(X, "place", "Bravo", "menubar"); check(wait(lambda: state("Bravo") == "visible", 15, 1), "Bravo goes back to the menu bar", state("Bravo")); show_all("after")
+    run("pkill", "-x", "Bqx"); time.sleep(2); start("Bqx"); time.sleep(3)
+    check(wait(lambda: state("Bqx") not in (None, "visible"), 20, 1), "a restarted app's item is tucked again", state("Bqx"))
+    run(X, "place", "Bqx", "menubar"); check(wait(lambda: state("Bqx") == "visible", 15, 1), "Bqx goes back to the menu bar", state("Bqx")); show_all("after")
 
 
 def idle():

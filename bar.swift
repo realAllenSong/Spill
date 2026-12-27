@@ -7,6 +7,9 @@ final class Item: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = name; item.button?.setAccessibilityLabel(name)
         let menu = NSMenu(); menu.addItem(withTitle: "Hello from \(name)", action: nil, keyEquivalent: ""); menu.delegate = self; item.menu = menu
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+            try? "\(item.button?.window?.windowNumber ?? -999)".write(toFile: "/tmp/win-\(name).log", atomically: true, encoding: .utf8)
+        }
     }
     func note(_ s: String) {
         let url = URL(fileURLWithPath: "/tmp/bar-\(name).log")
