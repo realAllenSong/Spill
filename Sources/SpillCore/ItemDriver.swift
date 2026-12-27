@@ -65,6 +65,14 @@ public final class ItemDriver {
     /// drag watcher uses this to tell them from the user's.
     public private(set) var lastSyntheticEvent = Date.distantPast
 
+    /// macOS 27: true while an item is dragged with the real pointer. Nothing of Spill's may be in its way then.
+    public var onHandDrag: ((Bool) -> Void)?
+
+    /// Whether a mouse event a monitor just saw is one of Spill's own drags.
+    public func isOwnDrag(command: Bool, now: Date = Date()) -> Bool {
+        command && now.timeIntervalSince(lastSyntheticEvent) < 0.4
+    }
+
     // MARK: - Public
 
     public func activate(windowID: CGWindowID, button: CGMouseButton = .left) async -> Outcome {
@@ -561,7 +569,11 @@ public final class ItemDriver {
         guard let source = CGEventSource(stateID: .hidSystemState) else { return false }
         Self.permitAllEvents()
         let cursor = CGEvent(source: nil)?.location
-        defer { if let cursor { CGWarpMouseCursorPosition(cursor) } }
+        onHandDrag?(true)
+        defer {
+            if let cursor { CGWarpMouseCursorPosition(cursor) }
+            onHandDrag?(false)
+        }
         for attempt in 1...3 {
             guard let from = Self.frame(of: item.windowID), let target = Self.frame(of: targetID), Self.isOnScreen(item.windowID) else {
                 log("\(item.displayName) is out of view and cannot be picked up")

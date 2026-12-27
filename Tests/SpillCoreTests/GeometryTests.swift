@@ -163,6 +163,24 @@ final class GeometryTests: XCTestCase {
     }
 }
 
+final class PressTests: XCTestCase {
+    // macOS 27: Spill dragged its own icon out from under the notch, took the press for a click there and opened the
+    // panel, which then lay over the menu bar and caught every drag after it.
+    func testOnlyAPlainPressOnTheNotchCounts() {
+        let notch = CGRect(x: 418, y: 738, width: 188, height: 30), under = CGPoint(x: 580, y: 753)
+        XCTAssertTrue(Geometry.isClick(at: under, onNotch: notch, command: false))
+        XCTAssertFalse(Geometry.isClick(at: under, onNotch: notch, command: true))
+        XCTAssertFalse(Geometry.isClick(at: CGPoint(x: 700, y: 753), onNotch: notch, command: false))
+    }
+
+    @MainActor func testAUsersCommandDragIsNotSpillsOwn() {
+        let last = ItemDriver.shared.lastSyntheticEvent
+        XCTAssertTrue(ItemDriver.shared.isOwnDrag(command: true, now: last.addingTimeInterval(0.1)))
+        XCTAssertFalse(ItemDriver.shared.isOwnDrag(command: false, now: last.addingTimeInterval(0.1)))
+        XCTAssertFalse(ItemDriver.shared.isOwnDrag(command: true, now: last.addingTimeInterval(5)))
+    }
+}
+
 final class MonochromeTests: XCTestCase {
     private func pixels(_ colours: [(UInt8, UInt8, UInt8, UInt8)]) -> [UInt8] {
         colours.flatMap { [$0.0, $0.1, $0.2, $0.3] }

@@ -75,6 +75,12 @@ public enum Geometry {
         }
     }
 
+    /// Whether a press at `p` is a click on the notch. A Command-press picks a menu bar item up (macOS keeps items under
+    /// the notch too, and on macOS 27 Spill's own drags are real ones), so it never counts.
+    public static func isClick(at p: CGPoint, onNotch notch: CGRect, command: Bool) -> Bool {
+        !command && notch.insetBy(dx: -2, dy: -2).contains(p)
+    }
+
     /// The display whose menu bar row the frame sits in, if any.
     public static func display(for frame: CGRect, in displays: [DisplayGeometry]) -> DisplayGeometry? {
         displays.first { d in

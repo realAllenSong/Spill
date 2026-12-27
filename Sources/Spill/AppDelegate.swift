@@ -73,6 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey = Hotkey(keyCode: code, modifiers: mods) { [weak self] in self?.toggle() }
 
         ItemDriver.shared.log = { NSLog("Spill: %@", $0) }
+        // The open panel lies over the menu bar around the notch and would catch the drag.
+        ItemDriver.shared.onHandDrag = { [weak self] dragging in
+            guard let self, self.panel.isOpen else { return }
+            self.panel.ignoresMouseEvents = dragging
+        }
 
         // Clicking the notch opens the panel; clicking anywhere else closes it.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
@@ -361,7 +366,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               NSEvent.pressedMouseButtons == 0, !panel.isOpen else { return }
         // Spill's own picture taking turns on macOS's recording indicator for a few seconds, which shoves the
         // items next to the notch about; wait for it to go rather than chase it.
-        if let shot = Library.lastCapture, Date().timeIntervalSince(shot) < 20 { return }
+        if let shot = Library.lastCapture, case let past = Date().timeIntervalSince(shot), past < 20 {
+            scheduleCheck(after: 20 - past + 0.1)
+            return
+        }
         let quick = Enumerator.items(withLabels: false)
         let signature = quick.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
         if ItemDriver.menuBarIsNotched() { released = [] }
@@ -384,7 +392,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
         guard items.contains(where: { $0.state == .visible }) else { return }
         if ItemDriver.menuBarIsNotched() { released = [] }
-        let plan = Reconcile.plan(look(items))
+        let now = look(items), plan = Reconcile.plan(now)
+        if !now.notched {
+            let out = items.filter { $0.state != .visible && !$0.isImmovable && !Arrangement.keptOut(now.stored[$0.key], notched: false) }
+            if !out.isEmpty {
+                NSLog("Spill: out of sight on the external display: %@; divider %@, let out before: %d",
+                      out.map { "\($0.displayName) at \(Int($0.frame.minX))" }.joined(separator: ", "), "\(now.divider)", now.released.count)
+            }
+        }
         // Moving an item posts a drag and puts the pointer back where it was: under a moving hand that is a jump.
         // Wait for the pointer to rest; if it does not, look again in a moment.
         if !plan.isEmpty, !(await pointerIsResting()) {
@@ -493,7 +508,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func globalClick(_ event: NSEvent) {
-        let p = NSEvent.mouseLocation
+        let p = NSEvent.mouseLocation, command = event.modifierFlags.contains(.command)
+        if ItemDriver.shared.isOwnDrag(command: command) { return }
         if panel.isOpen {
             if !panel.frame.contains(p) { NSLog("Spill: click at %.0f,%.0f is outside the panel %@; closing it", p.x, p.y, NSStringFromRect(panel.frame)); dismiss() }
             return
@@ -501,7 +517,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard UserDefaults.standard.object(forKey: "clickNotch") as? Bool ?? true, event.type == .leftMouseDown else { return }
         for screen in NSScreen.screens {
             guard let notch = screen.spillNotch else { continue }
-            if notch.insetBy(dx: -2, dy: -2).contains(p) { NSLog("Spill: click on the notch"); show(on: screen); return }
+            if Geometry.isClick(at: p, onNotch: notch, command: command) { NSLog("Spill: click on the notch"); show(on: screen); return }
         }
     }
 
@@ -649,8 +665,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             case .spill, .hidden:
                 library.setStored(placement, for: item)
-                // Already out of sight: nothing to move, only the list changes.
-                guard item.state == .visible else { return }
+                // Already out of sight: only the list changes, except for a Hidden one set to Spill on an external display.
+                guard item.state == .visible else {
+                    if !Arrangement.keptOut(placement, notched: ItemDriver.menuBarIsNotched()) { await reconcile() }
+                    return
+                }
                 // Set to Spill on an external display: remembered, and tucked once the Mac is back on its own screen.
                 guard Arrangement.keptOut(placement, notched: ItemDriver.menuBarIsNotched()) else { return }
                 // Remember who was on its right, so that "Menu bar" puts it back there.
