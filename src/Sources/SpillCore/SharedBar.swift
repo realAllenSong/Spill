@@ -110,6 +110,8 @@ public enum SharedBar {
         for pid in pids {
             for (index, extra) in AXExtras.extras(pid: pid).enumerated() where extra.frame.width > 1 {
                 let place = slot(for: extra.frame, pid: pid, in: slots)
+                // The « itself is one of MenuBarAgent's items, in a slot that names nobody.
+                if pid == agent, place == nil { continue }
                 // Without a slot the item is not in the bar at all; its frame is where it last was.
                 let frame = place?.frame ?? CGRect(x: extra.frame.minX, y: extra.frame.minY - 3, width: extra.frame.width,
                                                    height: extra.frame.height + 6)

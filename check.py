@@ -63,9 +63,9 @@ def bar():
     say("   an item's own window number:", {n: open(f"/tmp/win-{n}.log").read() for n in NAMES if os.path.exists(f"/tmp/win-{n}.log")})
     bar_rows = [w for w in windows(seen=False) if w["y"] < 5 and w["h"] < 45 and w["w"] < 400]; say("   menu bar windows:", [(w["owner"], w["name"], w["layer"], w["x"], w["w"], w["on"]) for w in bar_rows][:24])
     check(all(state(n) for n in NAMES), "every item is found by name", {n: state(n) for n in NAMES})
-    run("open", "-g", app); time.sleep(8); picture("2-running"); show_all("with Spill")
+    run("open", "-g", "--stderr", "/tmp/spill.log", app); time.sleep(8); picture("2-running"); show_all("with Spill")
     if big("Spill"): say("   window at launch:", big("Spill")); key(53); time.sleep(1)
-    check(all(state(n) == "visible" for n in NAMES), "nothing is hidden before it is asked for", {n: state(n) for n in NAMES})
+    check(all(state(n) in ("visible", "behindNotch") for n in NAMES), "nothing is hidden before it is asked for (the stand-in notch may cover one)", {n: state(n) for n in NAMES})
 
 
 def tuck():
@@ -87,7 +87,7 @@ def panel():
     """the panel and Settings"""
     before = {w["id"] for w in windows("Spill")}; run(X, "show"); time.sleep(3); picture("5-panel")
     new = [w for w in windows("Spill") if w["id"] not in before or (w["w"] > 120 and w["h"] > 60)]; check(new, "the panel opens", new[:3]); key(53); time.sleep(2)
-    run(X, "settings"); check(wait(lambda: big("Spill"), 10), "Settings opens"); time.sleep(3); picture("6-settings"); say("   windows:", script('tell application "System Events" to tell process "Spill" to get {name, subrole} of every window')[1:]); say("   close:", close_window("Spill")); time.sleep(3)
+    run(X, "settings"); check(wait(lambda: big("Spill"), 10), "Settings opens"); time.sleep(3); picture("6-settings"); say("   windows:", script('tell application "System Events" to tell process "Spill" to get {name, subrole} of every window')[1:]); say("   close:", script('tell application "System Events" to tell process "Spill" to click (first button of (first window whose subrole is "AXStandardWindow") whose subrole is "AXCloseButton")')); time.sleep(3)
     check(not big("Spill"), "Settings closes"); check(pids("Spill"), "Spill keeps running")
 
 
@@ -142,7 +142,8 @@ def wide():
 
 def log():
     """what Spill wrote down"""
-    say(run("log", "show", "--style", "compact", "--start", started, "--predicate", 'process == "Spill" AND eventMessage BEGINSWITH "Spill:"', timeout=100)[1][-9000:])
+    try: say("".join(l.split("] ", 1)[-1] if "Spill: " in l else "" for l in open("/tmp/spill.log", errors="replace"))[-14000:])
+    except OSError as e: say(e)
     for f in os.popen("ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | grep -i spill").read().split(): check(False, "a crash report", f)
 
 

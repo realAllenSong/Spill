@@ -18,6 +18,38 @@ public enum Geometry {
         return true
     }
 
+    /// Makes the bar behind an icon transparent (RGBA8 premultiplied, in place). Each column's background is the mix of
+    /// its top and bottom pixel, since a wallpaper shows through the bar. How far a pixel is from it, measured against
+    /// the strongest pixel, becomes its opacity; the colour is what must have been drawn to give that mix.
+    static func removeBackground(_ px: UnsafeMutableBufferPointer<UInt8>, width w: Int, height h: Int) {
+        func at(_ x: Int, _ y: Int, _ c: Int) -> Double { Double(px[(y * w + x) * 4 + c]) }
+        // An image that is already see-through at its edges has no background to take out.
+        guard (0..<w).allSatisfy({ at($0, 0, 3) > 250 && at($0, h - 1, 3) > 250 }) else { return }
+        var distance = [Double](repeating: 0, count: w * h), back = [Double](repeating: 0, count: w * h * 3), strongest = 0.0
+        for y in 0..<h {
+            let down = Double(y) / Double(h - 1)
+            for x in 0..<w {
+                var d = 0.0
+                for c in 0..<3 {
+                    let b = at(x, 0, c) * (1 - down) + at(x, h - 1, c) * down
+                    back[(y * w + x) * 3 + c] = b
+                    d = max(d, abs(at(x, y, c) - b))
+                }
+                distance[y * w + x] = d
+                strongest = max(strongest, d)
+            }
+        }
+        for i in 0..<(w * h) {
+            // Fainter than this is the bar's own shading, and a piece with nothing stronger holds no icon.
+            let alpha = strongest < 24 || distance[i] < 6 ? 0 : min(1, distance[i] / strongest)
+            for c in 0..<3 {
+                let drawn = alpha == 0 ? 0 : min(255, max(0, (Double(px[i * 4 + c]) - back[i * 3 + c] * (1 - alpha)) / alpha))
+                px[i * 4 + c] = UInt8(drawn * alpha)
+            }
+            px[i * 4 + 3] = UInt8(alpha * 255)
+        }
+    }
+
     /// The status window at `frame`. On macOS 26 an app's own item is a window of Control Center's, known only by its place.
     public static func hostedWindow(at frame: CGRect, in row: [WindowRecord]) -> CGWindowID? {
         row.filter { abs($0.frame.minX - frame.minX) < 2 && abs($0.frame.width - frame.width) < 2 && abs($0.frame.minY - frame.minY) < 4 }

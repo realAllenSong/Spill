@@ -118,7 +118,7 @@ public enum Enumerator {
             return MenuBarItem(
                 windowID: item.id, pid: item.pid, app: running?.localizedName ?? "?", bundleID: running?.bundleIdentifier,
                 name: item.label, identifier: item.identifier, frame: item.frame, isOnScreen: item.isShown,
-                state: Geometry.state(frame: item.frame, isOnScreen: item.isShown, displays: displays)
+                state: item.isShown ? Geometry.state(frame: item.frame, isOnScreen: true, displays: displays) : .hidden
             )
         }
         .sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }

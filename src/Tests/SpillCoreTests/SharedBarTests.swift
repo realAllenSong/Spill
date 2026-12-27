@@ -45,4 +45,33 @@ final class SharedBarTests: XCTestCase {
         XCTAssertNil(Geometry.hostedWindow(at: CGRect(x: 700, y: 0, width: 44, height: 30), in: row))
         XCTAssertNil(Geometry.hostedWindow(at: CGRect(x: 622, y: 0, width: 80, height: 30), in: row))
     }
+
+    private func cut(_ bar: (Int) -> [UInt8], icon: [UInt8]?) -> [UInt8] {
+        // 12 x 10, with a 4 x 4 icon in the middle.
+        var px: [UInt8] = []
+        for y in 0..<10 { for x in 0..<12 { px += (icon != nil && (4..<8).contains(x) && (3..<7).contains(y) ? icon! : bar(x)) + [255] } }
+        px.withUnsafeMutableBufferPointer { Geometry.removeBackground($0, width: 12, height: 10) }
+        return px
+    }
+
+    func testTheBarBehindAnIconIsTakenOut() {
+        let light = cut({ _ in [220, 220, 220] }, icon: [0, 0, 0])
+        XCTAssertEqual(Array(light[0..<4]), [0, 0, 0, 0])
+        XCTAssertEqual(Array(light[(4 * 12 + 5) * 4..<(4 * 12 + 5) * 4 + 4]), [0, 0, 0, 255])
+        XCTAssertTrue(Geometry.isMonochrome(rgba: light))
+        let dark = cut({ x in [UInt8(20 + x * 4), 40, 90] }, icon: [255, 255, 255])   // a wallpaper showing through
+        XCTAssertEqual(dark[3], 0)
+        XCTAssertGreaterThan(dark[(4 * 12 + 5) * 4 + 3], 200)
+        XCTAssertTrue(Geometry.isMonochrome(rgba: dark))
+    }
+
+    func testAColouredIconKeepsItsColour() {
+        let px = cut({ _ in [230, 230, 230] }, icon: [220, 40, 30])
+        XCTAssertEqual(Array(px[(4 * 12 + 5) * 4..<(4 * 12 + 5) * 4 + 4]), [220, 40, 30, 255])
+        XCTAssertFalse(Geometry.isMonochrome(rgba: px))
+    }
+
+    func testAnEmptyPieceStaysEmpty() {
+        XCTAssertTrue(cut({ _ in [230, 230, 230] }, icon: nil).allSatisfy { $0 == 0 })
+    }
 }
