@@ -38,9 +38,9 @@ Spill 是给带刘海的 MacBook 用的菜单栏应用。图标太多时，macOS
 
 Spill 有英文和简体中文界面，跟随系统语言。想只让 Spill 用某种语言，到 Spill 的设置 → 通用里选。
 
-## 0.4.0 新功能
+## 0.4.1 新功能
 
-Spill 可以在 macOS 26 和 macOS 27 上用了。之前的版本在这两个系统上一打开就会退出。
+Spill 正在移动图标时，你的点击和选择不会再丢。macOS 27 上，面板不会再自己弹出来，接外接屏时收起来的图标每次都会出来。
 
 每个版本的详细内容：[更新日志](CHANGELOG.zh.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases)。
 

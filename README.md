@@ -38,9 +38,9 @@ Everything stays on your Mac: no telemetry, no account. Spill uses the network o
 
 Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use Settings, General.
 
-## What's new in 0.4.0
+## What's new in 0.4.1
 
-Spill works on macOS 26 and macOS 27. Earlier versions quit right after opening there.
+Clicks and choices made while Spill is moving items are no longer lost. On macOS 27, the panel no longer opens by itself, and tucked items come out on an external display every time.
 
 Every release: [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/realAllenSong/Spill/releases).
 
