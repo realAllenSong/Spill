@@ -50,15 +50,12 @@ def allow_pictures():
     """macOS asks now and then whether an app may go on taking pictures of the screen; answer it like a user would."""
     run(X, "show"); time.sleep(4); key(53)
     code, o, e = script('''tell application "System Events"
-        repeat with p in (every process whose name is in {"UserNotificationCenter", "CoreServicesUIAgent", "replayd", "universalAccessAuthWarn", "SystemUIServer", "ScreenCaptureUI"})
-            repeat with w in windows of p
-                if exists button "Allow" of w then
-                    click button "Allow" of w
-                    return "allowed in " & name of p
-                end if
-            end repeat
-        end repeat
-        return "no question"
+        if not (exists process "UserNotificationCenter") then return "no question"
+        tell process "UserNotificationCenter"
+            if (count of windows) is 0 then return "no question"
+            click (first button of window 1 whose name is "Allow")
+            return "allowed"
+        end tell
     end tell''')
     say("screen pictures:", o.strip() or e.strip()[:200]); time.sleep(2)
     big_ones = [w for w in windows() if w["w"] < 400 and w["h"] > 250 and w["owner"] not in ("Spill", "Dock", "Finder")]
