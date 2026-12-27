@@ -28,7 +28,7 @@ class Fake(cla.GitHub):
         path = path.split("?")[0]
         if method != "GET":
             self.writes.append((method, path))
-        if path.endswith("/commits"):
+        if path == "/pulls/5/commits":
             return self.commits
         if path == "/issues/5/comments":
             return self.comments if method == "GET" else self.say(BOT, body["body"])
