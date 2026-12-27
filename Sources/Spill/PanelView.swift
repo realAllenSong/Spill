@@ -313,7 +313,7 @@ final class PanelMotion: ObservableObject {
 }
 
 /// The floating window that holds the panel.
-final class PanelWindow: NSPanel {
+class PanelWindow: NSPanel {
     var onDismiss: (() -> Void)?
     private var watch: AnyCancellable?
     private let motion = PanelMotion(shown: false)

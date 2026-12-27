@@ -142,6 +142,17 @@ final class Library: ObservableObject {
         return library
     }
 
+    /// Sample items only: that many of them tucked, as if apps had come and gone (`spill soak`).
+    func setSamples(_ tucked: Int) {
+        let kept = entries.filter { $0.item.state == .visible }
+        entries = (0..<tucked).map { i in
+            let item = MenuBarItem(windowID: CGWindowID(1000 + i), pid: 1, app: "Sample \(i)", bundleID: "demo.sample.\(i)", name: nil,
+                                   identifier: nil, frame: CGRect(x: CGFloat(i) * 40 - 4000, y: 0, width: 36, height: 24),
+                                   isOnScreen: false, state: .hidden)
+            return Entry(item: item, image: Self.fallbackImage(for: item), isCapture: true)
+        } + kept
+    }
+
     func effective(_ entry: Entry) -> Placement { Arrangement.effective(entry.item, stored: stored) }
 
     /// What the panel lists.

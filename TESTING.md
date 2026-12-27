@@ -4,6 +4,8 @@
 
 What the tests cannot cover is macOS itself. Before a release, on a notched MacBook with a few items set to Spill and one set to Hidden, go through the list below. After each step the menu bar must look the same: items set to Spill and Hidden out of sight, Spill's icon right of the notch, and the panel listing what is tucked. Clicking a tile must open that item's menu.
 
+Two scripts use the built app over and over and are part of the release gate. `python3 scripts/soak.py` takes about a minute and can run on a Mac in use: it opens and closes the panel, Settings, the guide and What's New where nobody sees them, reads the menu bar, starts and quits copies, and fails on a hang, a crash, a window that is never released, or memory, threads or files that keep growing. `scripts/mac-check/again.py` tucks, clicks, restarts apps, changes the display and puts it to sleep in random order; it only runs on throwaway Macs (`gh workflow run mac-check.yml`, macOS 15, 26 and 27). Those have no real notch and no second display, only stand-ins, so the list below stays.
+
 Watch what Spill does while you go:
 
 To check only that a build starts, without it touching your menu bar, run it with `SPILL_QUIET=1`.

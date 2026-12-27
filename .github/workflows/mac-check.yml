@@ -1,0 +1,37 @@
+# The built app used over and over on macOS 15, 26 and 27 (scripts/mac-check/again.py). The release gate asks for a
+# green run on the same sources (scripts/mac-check/passed.py).
+name: Every macOS, over and over
+on:
+  workflow_dispatch:
+  push: {branches: [mac-check]}
+permissions: {contents: read}
+concurrency: {group: "mac-check-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/build-app.sh && ditto -c -k --keepParent build/Spill.app Spill.zip
+      - uses: actions/upload-artifact@v7
+        with: {name: app, path: Spill.zip, retention-days: 5}
+  again:
+    needs: build
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26, xcode-27], seed: [1, 2]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env: {SEED: "${{ matrix.seed }}", MINUTES: "12"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: app, path: scripts/mac-check}
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - working-directory: scripts/mac-check
+        run: |
+          set -o pipefail; mkdir -p out
+          python3 -m venv ~/v && . ~/v/bin/activate && pip -q install pyobjc-framework-Cocoa pyobjc-framework-Quartz
+          python3 -u again.py 2>&1 | tee out/run.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: {name: "${{ matrix.os }}-${{ matrix.seed }}", path: scripts/mac-check/out, retention-days: 14}

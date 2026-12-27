@@ -147,6 +147,11 @@ enum CLI {
                 fputs("render failed: \(error)\n", stderr)
                 return 1
             }
+        case "soak":
+            // The release gate, not documented (scripts/soak.py): spill soak [--seconds N] [--seed N]
+            if args.contains("--check") { return 0 }
+            func number(_ name: String) -> Double? { args.firstIndex(of: name).flatMap { args.indices.contains($0 + 1) ? Double(args[$0 + 1]) : nil } }
+            MainActor.assumeIsolated { Soak.run(seconds: number("--seconds") ?? 45, seed: UInt64(number("--seed") ?? 7)) }
         case "art":
             // Build tooling, not documented: spill art icon|iconset|glyph <out>
             guard args.count >= 3 else { fputs("usage: spill art icon|iconset|glyph <out>\n", stderr); return 2 }
