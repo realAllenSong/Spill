@@ -1,4 +1,4 @@
-"""scripts/cla.py against a GitHub that lives in memory.   python3 -m unittest scripts/test_cla.py"""
+"""cla.py against a GitHub that lives in memory.   python3 .github/test_cla.py"""
 import base64
 import contextlib
 import io
@@ -19,7 +19,7 @@ class Fake(cla.GitHub):
         self.commits = [dict(author=c if isinstance(c, dict) else None, commit={"author": {"name": c if isinstance(c, str) else c["login"]}}) for c in commits]
         self.comments, self.statuses, self.writes, self.clash = [], [], [], None
         self.file = None if signed is None else {"signedContributors": signed}
-        self.version = 0
+        self.version, self.branch = 0, signed is not None
 
     def say(self, who, body):
         self.comments.append(dict(id=100 + len(self.comments), user=who, body=body, created_at="2026-12-27T00:00:00Z"))
@@ -47,8 +47,17 @@ class Fake(cla.GitHub):
                 self.file, self.clash, self.version = self.clash, None, self.version + 1
             if body.get("sha") != (None if self.file is None else str(self.version)):
                 raise cla.Failed(409, "does not match")
-            assert body["branch"] == cla.BRANCH
+            assert self.branch and body["branch"] == cla.BRANCH
             self.file, self.version = json.loads(base64.b64decode(body["content"])), self.version + 1
+        elif path.startswith("/git/ref/heads/"):
+            if not self.branch:
+                raise cla.Failed(404, "Not Found")
+        elif path in ("/git/trees", "/git/commits"):
+            assert body.get("parents", []) == []
+            return {"sha": "new"}
+        elif path == "/git/refs":
+            assert body == {"ref": f"refs/heads/{cla.BRANCH}", "sha": "new"}
+            self.branch = True
         else:
             raise AssertionError((method, path))
 
@@ -64,7 +73,7 @@ class Signing(unittest.TestCase):
     def test_from_first_look_to_signed(self):
         g = Fake()
         self.assertFalse(g.look())
-        self.assertEqual(g.statuses[-1]["state"], "failure")
+        self.assertEqual((g.statuses[-1]["state"], g.statuses[-1]["context"]), ("failure", "cla"))
         self.assertIn("@ann", g.comments[0]["body"])
         self.assertIn(cla.SENTENCE, g.comments[0]["body"])
         g.writes.clear()

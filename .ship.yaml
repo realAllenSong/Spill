@@ -4,7 +4,8 @@ version_file: Resources/Info.plist
 open_source: true
 checks:            # every command must exit 0; the release needs N/N
   - ~/.rosetta/bin/rosetta guard run --max-gb 4 --timeout 900 -- swift test
-  - python3 -m unittest scripts/test_soak.py scripts/test_cla.py
+  - python3 -m unittest scripts/test_soak.py
+  - python3 .github/test_cla.py
 stability:         # the built app used over and over
   - ~/.rosetta/bin/rosetta guard run --max-gb 2 --timeout 400 -- python3 scripts/soak.py   # this Mac, about a minute, disturbs nobody
   - python3 scripts/mac-check/passed.py   # tucking, menus, displays, sleep on clean Macs (macOS 15, 26, 27): a green run on these sources

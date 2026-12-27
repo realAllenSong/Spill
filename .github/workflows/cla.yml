@@ -1,4 +1,4 @@
-# Has everyone who wrote a pull request signed CLA.md? scripts/cla.py looks at all open pull requests, asks for missing
+# Has everyone who wrote a pull request signed CLA.md? .github/cla.py looks at all open pull requests, asks for missing
 # signatures and keeps them in signatures/cla.json on the cla-signatures branch.
 # Not on pull_request_target: GitHub blocks that on public repositories since 2026-12-02. These events need no exception.
 # The script always comes from main; nothing from a pull request is checked out.
@@ -16,10 +16,6 @@ on:
 
 permissions: {}
 
-# A waiting run may be replaced by a newer one: each looks at everything.
-concurrency:
-  group: cla
-
 jobs:
   cla:
     if: >-
@@ -29,6 +25,7 @@ jobs:
        (contains(github.event.comment.body, 'sign the CLA') || github.event.comment.body == 'recheck'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency: cla         # a waiting run may be replaced by a newer one: each looks at everything
     permissions:
       contents: write        # the signature file
       pull-requests: write   # the comment
@@ -38,6 +35,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - run: python3 scripts/cla.py
+      - run: python3 .github/test_cla.py
+      - run: python3 .github/cla.py
         env:
           GITHUB_TOKEN: ${{ github.token }}

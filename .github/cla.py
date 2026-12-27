@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Has everyone who wrote a pull request signed CLA.md? Run by .github/workflows/cla.yml, standard library only.
+"""Has everyone who wrote a pull request signed CLA.md? Run by the CLA workflow, standard library only.
 
-    python3 scripts/cla.py              look at every open pull request
-    python3 scripts/cla.py --dry-run    the same, only saying what it would do (--pr N: just that one, open or not)
+    python3 .github/cla.py              look at every open pull request
+    python3 .github/cla.py --dry-run    the same, only saying what it would do (--pr N: just that one, open or not)
 
-Each pull request gets a commit status named CLA and, while a signature is missing, one comment that says how to sign.
-Signing is posting SENTENCE as a comment. Signatures are kept in signatures/cla.json on the cla-signatures branch, in the
-format of the CLA Assistant action that did this before. Every run looks at all open pull requests afresh, so a run that
+Each pull request gets a commit status named cla and, while a signature is missing, one comment that says how to sign.
+Signing is posting SENTENCE as a comment. Signatures are kept in signatures/cla.json (or $CLA_FILE) on the cla-signatures
+branch, which is made when the first one arrives, in the format of the CLA Assistant action that did this before. Every run looks at all open pull requests afresh, so a run that
 was missed or cancelled loses nothing. Nothing from a pull request is ever checked out or run."""
 import argparse
 import base64
@@ -19,8 +19,8 @@ import urllib.error
 import urllib.request
 
 SENTENCE = "I have read the CLA Document and I hereby sign the CLA"
-BRANCH, FILE = "cla-signatures", "signatures/cla.json"
-NO_NEED = {"realallensong", "dependabot[bot]", "github-actions[bot]"}
+BRANCH, FILE, STATUS = "cla-signatures", os.environ.get("CLA_FILE") or "signatures/cla.json", "cla"
+NO_NEED = {"realallensong", "claude", "dependabot[bot]", "renovate[bot]", "github-actions[bot]"}
 MARK = "<!-- cla -->"
 
 
@@ -83,6 +83,18 @@ def signatures(gh):
     return json.loads(base64.b64decode(f["content"]))["signedContributors"], f["sha"]
 
 
+def make_branch(gh):
+    """A branch with a history of its own that holds nothing but signatures."""
+    try:
+        gh.call("GET", f"/git/ref/heads/{BRANCH}")
+    except Failed as e:
+        if e.code != 404:
+            raise
+        tree = gh.call("POST", "/git/trees", {"tree": [{"path": "README.md", "mode": "100644", "type": "blob", "content": f"Who signed CLA.md: `{FILE}`\n"}]})
+        commit = gh.call("POST", "/git/commits", {"message": "Branch for CLA signatures", "tree": tree["sha"], "parents": []})
+        gh.call("POST", "/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": commit["sha"]})
+
+
 def record(gh, new, number):
     """Adds signatures. Someone else may have added one meanwhile: then read again and add to that."""
     for attempt in range(5):
@@ -94,6 +106,8 @@ def record(gh, new, number):
         text = json.dumps({"signedContributors": old + add}, indent=2, ensure_ascii=False) + "\n"
         body = {"message": f"{', '.join(s['name'] for s in add)} signed the CLA in #{number}", "branch": BRANCH, "content": base64.b64encode(text.encode()).decode()}
         try:
+            if not sha:
+                make_branch(gh)
             gh.call("PUT", f"/contents/{FILE}", {**body, **({"sha": sha} if sha else {})})
             return
         except Failed as e:
@@ -142,9 +156,9 @@ def look_at(gh, pr, repo, dry):
         gh.call("POST", f"/issues/{number}/comments", {"body": text})
 
     state, words = ("success", "Everyone has signed") if fine else ("failure", "Waiting for a signature, see the comment")
-    now = next((s for s in gh.call("GET", f"/commits/{sha}/status")["statuses"] if s["context"] == "CLA"), None)
+    now = next((s for s in gh.call("GET", f"/commits/{sha}/status")["statuses"] if s["context"] == STATUS), None)
     if not now or now["state"] != state:
-        gh.call("POST", f"/statuses/{sha}", {"state": state, "context": "CLA", "description": words, "target_url": f"https://github.com/{repo}/blob/main/CLA.md"})
+        gh.call("POST", f"/statuses/{sha}", {"state": state, "context": STATUS, "description": words, "target_url": f"https://github.com/{repo}/blob/main/CLA.md"})
     return fine
 
 
