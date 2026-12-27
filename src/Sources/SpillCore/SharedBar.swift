@@ -57,6 +57,17 @@ public enum SharedBar {
     /// it was meant to push out stays in view), with room for the padding macOS adds.
     public static func closedDividerLength(displayWidth: CGFloat) -> CGFloat { (displayWidth / 2).rounded(.down) - 24 }
 
+    /// The clock, Control Center and the front app's first menus are always there, so the divider need not fill this much.
+    static let alwaysTaken: CGFloat = 120
+
+    /// How many of those, side by side, it takes to fill the widest display's bar. One is enough on a MacBook's own
+    /// screen; next to a wide one, or on a display the notch does not divide, tucked items would still find room.
+    public static func closedDividerPieces(displayWidths: [CGFloat]) -> Int {
+        guard let narrowest = displayWidths.min(), let widest = displayWidths.max(), narrowest > 0 else { return 1 }
+        let piece = closedDividerLength(displayWidth: narrowest) + 16
+        return min(OwnItems.Kind.dividers.count, max(1, Int(((widest - alwaysTaken) / piece).rounded(.up))))
+    }
+
     /// The same number in the app and in the `spill` command, for as long as the item's app runs.
     static func id(pid: pid_t, index: Int) -> CGWindowID {
         CGWindowID(truncatingIfNeeded: pid) &* itemsPerApp &+ CGWindowID(min(index, Int(itemsPerApp) - 1))
@@ -147,7 +158,13 @@ public enum SharedBar {
 /// found by its place. On macOS 27 there is no window: the place AppKit reports is all there is.
 @MainActor
 public enum OwnItems {
-    public enum Kind: UInt32, CaseIterable, Sendable { case icon = 1, divider = 2 }
+    public enum Kind: UInt32, CaseIterable, Sendable {
+        case icon = 1, divider = 2
+        /// More dividers, left of the first one (macOS 27 only, see `SharedBar.closedDividerPieces`).
+        case divider2 = 3, divider3 = 4, divider4 = 5, divider5 = 6
+
+        public static let dividers: [Kind] = [.divider, .divider2, .divider3, .divider4, .divider5]
+    }
 
     private static var items: [Kind: NSStatusItem] = [:]
     private static var hosted: [Kind: CGWindowID] = [:]
@@ -169,6 +186,12 @@ public enum OwnItems {
         hostedIDs.set(Set(hosted.values))
         // Known early, so that a read off the main thread does not take Spill's own items for someone else's.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { MainActor.assumeIsolated { _ = windowID(kind) } }
+    }
+
+    public static func unregister(_ kind: Kind) {
+        items[kind] = nil
+        hosted[kind] = nil
+        hostedIDs.set(Set(hosted.values))
     }
 
     public static func windowID(_ kind: Kind) -> CGWindowID? {

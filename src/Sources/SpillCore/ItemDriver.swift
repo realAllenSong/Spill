@@ -8,6 +8,8 @@ import CoreGraphics
 public protocol DividerControl: AnyObject {
     /// The divider's window, once it exists.
     var windowID: CGWindowID? { get }
+    /// The rest of the divider where one piece may not be wide enough (macOS 27), in order from the first one leftwards.
+    var moreWindowIDs: [CGWindowID] { get }
     var isOpen: Bool { get }
     func setOpen(_ open: Bool)
 }
@@ -168,7 +170,29 @@ public final class ItemDriver {
         }
         guard let item = Enumerator.item(windowID: windowID) else { return false }
         log("tucking \(item.displayName)")
-        return await move(item, to: .leftOf(did))
+        return await move(item, to: .leftOf(leftEnd(of: divider) ?? did))
+    }
+
+    /// The leftmost piece of the divider that is in its place next to the others.
+    private func leftEnd(of divider: DividerControl) -> CGWindowID? {
+        guard var last = divider.windowID else { return nil }
+        for id in divider.moreWindowIDs {
+            guard let f = Self.frame(of: id), let right = Self.frame(of: last), abs(f.maxX - right.minX) < 2 else { break }
+            last = id
+        }
+        return last
+    }
+
+    /// Lines the other pieces of the divider up left of the first one, so that nothing sits between them.
+    private func gatherPieces(of divider: DividerControl) async {
+        guard var last = divider.windowID else { return }
+        for id in divider.moreWindowIDs {
+            guard let f = Self.frame(of: id) else { return }
+            let piece = MenuBarItem(windowID: id, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill's divider",
+                                    frame: f, isOnScreen: true, state: .visible)
+            guard await move(piece, to: .leftOf(last)) else { return }
+            last = id
+        }
     }
 
     /// Brings a tucked item back into the menu bar for good (it takes the place of whatever macOS has room for).
@@ -302,15 +326,23 @@ public final class ItemDriver {
 
     /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
     public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
-        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen, let did = divider.windowID,
-              let f = Self.frame(of: did) else { return false }
+        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen else { return false }
         busy = true
         defer { busy = false }
+        // A new item's window belongs to Control Center on macOS 26 and shows up a moment after the item does.
+        guard await waitUntil({ divider.windowID.flatMap(Self.frame(of:)) != nil }, timeout: .seconds(3)),
+              let did = divider.windowID, let f = Self.frame(of: did) else {
+            log("the divider has no window")
+            return false
+        }
         // The window list can still show an item where it was a moment ago, and the divider then lands in the
         // wrong slot: look again and correct it rather than leave it in the middle of the row.
         for _ in 0..<3 {
             await settle()
-            if await placeDividerOnce(did, frame: Self.frame(of: did) ?? f, iconWindowID: iconWindowID, tucked: tucked) { return true }
+            if await placeDividerOnce(did, frame: Self.frame(of: did) ?? f, iconWindowID: iconWindowID, tucked: tucked) {
+                await gatherPieces(of: divider)
+                return true
+            }
         }
         return false
     }

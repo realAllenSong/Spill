@@ -243,7 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The icon goes in the last slot before the notch (macOS does not remember a position set by a synthetic
     /// drag, so this runs at every launch, and again whenever the notch swallows the icon).
     private func placeIconIfNeeded() async {
-        guard AXIsProcessTrusted(), let id = iconWindowID else { return }
+        guard AXIsProcessTrusted() else { return }
+        for _ in 0..<30 where iconWindowID == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        guard let id = iconWindowID else { return }
         _ = await ItemDriver.shared.placeIcon(iconWindowID: id)
     }
 

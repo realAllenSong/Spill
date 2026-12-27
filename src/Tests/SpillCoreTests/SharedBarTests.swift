@@ -36,6 +36,17 @@ final class SharedBarTests: XCTestCase {
         for width in [1024.0, 1470, 1512, 1728, 1920, 2560] { XCTAssertLessThan(SharedBar.closedDividerLength(displayWidth: width) + 16, width / 2) }
     }
 
+    func testEnoughPiecesToFillEveryDisplay() {
+        let setups: [[CGFloat]] = [[1512], [1024], [1920], [1512, 2560], [1470, 3440], [1920, 1920]]
+        for widths in setups {
+            let pieces = CGFloat(SharedBar.closedDividerPieces(displayWidths: widths))
+            XCTAssertGreaterThanOrEqual(pieces * (SharedBar.closedDividerLength(displayWidth: widths.min()!) + 16), widths.max()! - SharedBar.alwaysTaken, "\(widths)")
+        }
+        XCTAssertEqual(SharedBar.closedDividerPieces(displayWidths: [1512]), 2)
+        XCTAssertEqual(SharedBar.closedDividerPieces(displayWidths: []), 1)
+        XCTAssertEqual(SharedBar.closedDividerPieces(displayWidths: [1024, 6016]), 5)   // as many as there are
+    }
+
     func testHostedWindowIsFoundByItsPlace() {
         func window(_ id: CGWindowID, _ x: CGFloat, _ w: CGFloat) -> WindowRecord {
             .init(windowID: id, pid: 400, ownerName: "Control Center", frame: CGRect(x: x, y: 0, width: w, height: 30), isOnScreen: true, layer: 25)

@@ -11,6 +11,9 @@ final class Divider: DividerControl {
 
     private let item: NSStatusItem
     private(set) var isOpen = true
+    /// macOS 27: further pieces, left of the first.
+    private var more: [(kind: OwnItems.Kind, item: NSStatusItem)] = []
+    private var screens: NSObjectProtocol?
 
     init() {
         item = NSStatusBar.system.statusItem(withLength: Self.openLength)
@@ -18,18 +21,53 @@ final class Divider: DividerControl {
         item.button?.image = nil
         item.button?.isEnabled = false
         OwnItems.register(item, as: .divider)
+        guard SharedBar.isUsed else { return }
+        matchDisplays()
+        screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.matchDisplays()
+                self.setOpen(self.isOpen)
+            }
+        }
     }
+
+    /// macOS 27: as many pieces as the widest display needs. A new one appears at the far left, beyond the tucked items,
+    /// and is lined up with the others the next time the divider is placed.
+    private func matchDisplays() {
+        let wanted = SharedBar.closedDividerPieces(displayWidths: NSScreen.screens.map(\.frame.width)) - 1
+        while more.count < wanted {
+            let kind = OwnItems.Kind.dividers[more.count + 1]
+            let piece = NSStatusBar.system.statusItem(withLength: Self.openLength)
+            piece.autosaveName = "\(Self.autosaveName)\(more.count + 2)"
+            piece.button?.image = nil
+            piece.button?.isEnabled = false
+            OwnItems.register(piece, as: kind)
+            more.append((kind, piece))
+        }
+        while more.count > max(0, wanted), let last = more.popLast() {
+            OwnItems.unregister(last.kind)
+            NSStatusBar.system.removeStatusItem(last.item)
+        }
+    }
+
+    var moreWindowIDs: [CGWindowID] { more.compactMap { OwnItems.windowID($0.kind) } }
 
     var windowID: CGWindowID? { OwnItems.windowID(.divider) }
 
     func setOpen(_ open: Bool) {
         isOpen = open
-        let display = item.button?.window?.screen ?? NSScreen.screens.first
-        let closed = SharedBar.isUsed ? SharedBar.closedDividerLength(displayWidth: display?.frame.width ?? 1440) : Self.closedLength
+        let narrowest = NSScreen.screens.map(\.frame.width).min() ?? 1440
+        let closed = SharedBar.isUsed ? SharedBar.closedDividerLength(displayWidth: narrowest) : Self.closedLength
         item.length = open ? Self.openLength : closed
+        for piece in more { piece.item.length = open ? Self.openLength : closed }
     }
 
-    func remove() { NSStatusBar.system.removeStatusItem(item) }
+    func remove() {
+        if let screens { NotificationCenter.default.removeObserver(screens) }
+        for piece in more { NSStatusBar.system.removeStatusItem(piece.item) }
+        NSStatusBar.system.removeStatusItem(item)
+    }
 }
 
 /// A black shape over the top of the main display where a MacBook's camera housing would be. Only drawn with

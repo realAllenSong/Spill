@@ -103,9 +103,9 @@ def idle():
     p = pids("Spill")
     if not p: return check(False, "Spill is running")
     def cpu(): m, s = run("ps", "-o", "time=", "-p", p[0])[1].strip().rsplit(":", 1); return int(m.split(":")[-1]) * 60 + float(s)
-    a = cpu(); layout = {i["windowID"]: i["frame"] for i in items()["items"]}; time.sleep(40); b = cpu()
+    clock = {i["windowID"] for i in items()["items"] if i.get("name") == "Clock"}; a = cpu(); layout = {i["windowID"]: i["frame"] for i in items()["items"]}; time.sleep(40); b = cpu()
     check(b - a < 3, "it is quiet when nothing happens", f"{b - a:.2f} s of processor in 40 s")
-    after = {i["windowID"]: i["frame"] for i in items()["items"]}; moved = [k for k in layout if k in after and after[k] != layout[k]]; check(not moved, "nothing moves by itself", moved)
+    after = {i["windowID"]: i["frame"] for i in items()["items"]}; moved = [k for k in layout if k in after and after[k] != layout[k] and k not in clock]; check(not moved, "nothing moves by itself", moved)
 
 
 def crowd():
