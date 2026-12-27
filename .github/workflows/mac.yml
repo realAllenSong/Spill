@@ -2,12 +2,24 @@ name: Every macOS
 on: {push: {branches: [mac-os-check]}}
 permissions: {contents: read}
 jobs:
-  check:
-    strategy: {fail-fast: false, matrix: {os: [macos-26, xcode-27]}}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: cd src && scripts/build-app.sh && ditto -c -k --keepParent build/Spill.app ../Spill.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: app, path: Spill.zip, retention-days: 5}
+  check:
+    needs: build
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26, xcode-27], part: [a, b]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: {PART: "${{ matrix.part }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: app}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: |
@@ -16,4 +28,4 @@ jobs:
           python3 -u check.py 2>&1 | tee out/run.log
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: "${{ matrix.os }}", path: out, retention-days: 5}
+        with: {name: "${{ matrix.os }}-${{ matrix.part }}", path: out, retention-days: 5}
