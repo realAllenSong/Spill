@@ -1,5 +1,18 @@
 [
  {
+  "version": "0.4.0",
+  "en": [
+   "Spill works on macOS 26 and macOS 27.",
+   "On macOS 26 Spill finds its own icon again.",
+   "On macOS 27 a tucked item opens right where it is."
+  ],
+  "zh": [
+   "Spill 可以在 macOS 26 和 macOS 27 上用了。",
+   "在 macOS 26 上，Spill 又能找到自己的图标了。",
+   "在 macOS 27 上，收起的图标原地就能打开。"
+  ]
+ },
+ {
   "version": "0.3.0",
   "en": [
    "Spill updates itself.",

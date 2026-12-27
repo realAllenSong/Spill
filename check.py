@@ -83,6 +83,21 @@ def menu():
     n = opened("Aqx"); run(X, "click", "Aqx"); check(wait(lambda: opened("Aqx") > n, 12, 0.2), "a visible item's menu opens too"); key(53); time.sleep(1)
 
 
+def by_hand():
+    """Command-drag an item onto Spill, the way a hand does"""
+    a, s = one("Aqx"), next((i for i in items()["items"] if i["app"] == "Spill" and i["state"] == "visible" and i["frame"][1][0] < 60), None)
+    if not s: return check(False, "Spill's icon is listed")
+    mid = lambda i: (i["frame"][0][0] + i["frame"][1][0] / 2, i["frame"][0][1] + i["frame"][1][1] / 2)
+    (x, y), (tx, ty) = mid(a), mid(s)
+    def post(kind, px, py=None):
+        e = Quartz.CGEventCreateMouseEvent(None, kind, (px, py or y), Quartz.kCGMouseButtonLeft); Quartz.CGEventSetFlags(e, Quartz.kCGEventFlagMaskCommand); Quartz.CGEventPost(Quartz.kCGHIDEventTap, e); time.sleep(0.05)
+    post(Quartz.kCGEventMouseMoved, x); time.sleep(0.8); post(Quartz.kCGEventLeftMouseDown, x); time.sleep(0.3)
+    for k in range(1, 21): post(Quartz.kCGEventLeftMouseDragged, x + (tx - x) * k / 20)
+    time.sleep(0.6); picture("4b-by-hand"); post(Quartz.kCGEventLeftMouseUp, tx); ok = wait(lambda: state("Aqx") not in (None, "visible"), 15, 1)
+    check(ok, "dropped on Spill, it is tucked", state("Aqx")); say(run(X, "place", "Aqx", "menubar")[1].strip())
+    check(wait(lambda: state("Aqx") == "visible", 15, 1), "and comes back", state("Aqx")); show_all("after by hand")
+
+
 def panel():
     """the panel and Settings"""
     before = {w["id"] for w in windows("Spill")}; run(X, "show"); time.sleep(3); picture("5-panel")
@@ -147,4 +162,4 @@ def log():
     for f in os.popen("ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | grep -i spill").read().split(): check(False, "a crash report", f)
 
 
-steps(*((grant, first, bar, tuck, menu, panel, restart, leave, log) if PART == "a" else (grant, first, bar, idle, tuck, crowd, wide, leave, log))); finish("spill")
+steps(*((grant, first, bar, tuck, menu, by_hand, panel, restart, leave, log) if PART == "a" else (grant, first, bar, idle, tuck, crowd, wide, leave, log))); finish("spill")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- **Spill works on macOS 26 and macOS 27.** 0.3.0 quit within two seconds of opening on both. Tucking, hiding, opening a tucked item's menu, putting items back, a restarted app and a crowded menu bar are now checked on macOS 15, 26 and 27.
+- **On macOS 26 Spill finds its own icon again.** Menu bar items there belong to Control Center, and the window number macOS gives an app for its own item is a stand-in that Spill could not use. Spill now finds the real window by its place, and waits for it when it has just been made.
+- **On macOS 27 a tucked item opens right where it is.** The whole menu bar is one window there, so Spill reads the items through Accessibility. Tucked items sit behind the « that macOS shows at the left edge. Clicking one in the panel opens its menu there, without the item moving first. When Spill does have to move an item, it drags it with the pointer for a moment and puts the pointer back.
+
 ## 0.3.0 (2026-12-25)
 
 - **Spill updates itself.** It looks for a new version shortly after launch and every six hours, downloads it in the background and offers a small "Restart to Update"; otherwise the new version goes in when Spill quits. Each one is checked first (its checksum, Apple's seal, the same developer's signature), and if it does not start, the previous version comes back by itself. This is the only thing Spill uses the network for, and nothing about you or your Mac is sent. Settings, General turns it off.
