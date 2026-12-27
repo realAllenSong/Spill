@@ -4,7 +4,7 @@
 
 ## Key facts
 
-- Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.
+- Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). On macOS 26 and 27 it is tested on virtual Macs with a stand-in notch, not yet on a MacBook with a real one.
 - License: open source, GPL-3.0.
 - Privacy: runs locally. No telemetry, no account. The only network use is looking for and downloading its own updates from GitHub, dl.entropinia.com or ModelScope; nothing about the user or the Mac is sent, and Settings, General turns it off.
 - Also works on any display where the menu bar is full, not only notched ones.
