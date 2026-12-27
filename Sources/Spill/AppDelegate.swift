@@ -19,7 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Retakes the tucked items' pictures once a second while the panel is open.
     private var liveTimer: Timer?
     private var pendingCheck: DispatchWorkItem?
-    private var checking = false
+    /// Putting the menu bar right, moving an item and opening its menu: one after the other.
+    private let turns = Turns()
     private var lastVisibleKeys: Set<String> = []
     private var lastSignature = ""
     /// Items already let out on the external display (see `Reconcile.Look.released`); empty on the notch.
@@ -347,7 +348,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func look(_ items: [MenuBarItem]) -> Reconcile.Look {
         Reconcile.Look(items: items, stored: library.store.all, notched: ItemDriver.menuBarIsNotched(),
-                       divider: currentDivider(), iconVisible: iconIsVisible(), lastVisible: lastVisibleKeys, released: released)
+                       divider: currentDivider(), iconVisible: iconIsVisible(), lastVisible: lastVisibleKeys, released: released,
+                       placesKnown: !SharedBar.isUsed, seen: Set(knownKeys.keys))
     }
 
     // MARK: - Keeping things right
@@ -362,7 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Runs on every trigger (displays, wake, apps starting and quitting, the slow timer). A cheap look first
     /// (window list only, a few ms); the full read and `reconcile` only when something moved or is out of place.
     private func healthCheck() async {
-        guard AXIsProcessTrusted(), !checking, library.moving.isEmpty, !ItemDriver.shared.hasTemporarilyShownItem,
+        guard AXIsProcessTrusted(), !turns.isTaken, library.moving.isEmpty, !ItemDriver.shared.hasTemporarilyShownItem,
               NSEvent.pressedMouseButtons == 0, !panel.isOpen else { return }
         // Spill's own picture taking turns on macOS's recording indicator for a few seconds, which shoves the
         // items next to the notch about; wait for it to go rather than chase it.
@@ -383,9 +385,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Reads the menu bar, asks `Reconcile.plan` what it needs and does it. The one place that moves things on
     /// its own, so the result depends on the menu bar and the user's choices, never on which event came first.
     private func reconcile() async {
-        guard AXIsProcessTrusted(), !checking else { return }
-        checking = true
-        defer { checking = false }
+        guard AXIsProcessTrusted(), turns.takeNow() else { return }
+        defer { turns.give() }
+        await putRight()
+    }
+
+    private func putRight() async {
         let displays = Enumerator.displays()
         // The full read asks every app for its labels (about half a second): off the main thread.
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
@@ -595,7 +600,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The panel retracts while the item is brought into view; the click goes out only once it has left
             // the screen (on a notched display the island covers the spot where the item appears).
             for _ in 0..<30 where self.panel.isVisible { try? await Task.sleep(for: .milliseconds(20)) }
+            let mine = await self.turns.take(within: .seconds(20))
             let outcome = await ItemDriver.shared.activate(windowID: item.windowID, button: button)
+            if mine { self.turns.give() }
             NSLog("Spill: %@ -> %@", item.displayName, outcome.rawValue)
             if outcome == .needsAccessibility { self.openAccessibilitySettings() }
         }
@@ -637,7 +644,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The user picked where an item should live.
     private func change(_ entry: Entry, to placement: Placement) {
-        let item = entry.item
+        var item = entry.item
         guard !library.moving.contains(item.windowID), library.effective(entry) != placement else { return }
         library.moving.insert(item.windowID)
         released = Reconcile.released(released, choosing: item, was: library.store.placement(for: item))
@@ -646,6 +653,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 library.moving.remove(item.windowID)
                 library.refresh()
             }
+            guard await turns.take(within: .seconds(60)) else {
+                NSLog("Spill: %@ could not be moved, other moves took too long", item.displayName)
+                return
+            }
+            defer { turns.give() }
+            // It may have moved while this waited.
+            item = Enumerator.items().first { $0.windowID == item.windowID } ?? item
             switch placement {
             case .menuBar:
                 let previous = library.store.placement(for: item)
@@ -667,7 +681,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 library.setStored(placement, for: item)
                 // Already out of sight: only the list changes, except for a Hidden one set to Spill on an external display.
                 guard item.state == .visible else {
-                    if !Arrangement.keptOut(placement, notched: ItemDriver.menuBarIsNotched()) { await reconcile() }
+                    if !Arrangement.keptOut(placement, notched: ItemDriver.menuBarIsNotched()) {
+                        await ItemDriver.shared.rehide()
+                        await putRight()
+                    }
                     return
                 }
                 // Set to Spill on an external display: remembered, and tucked once the Mac is back on its own screen.

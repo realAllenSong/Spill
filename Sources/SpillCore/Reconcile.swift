@@ -24,9 +24,14 @@ public enum Reconcile {
         /// Items already let out on this external display. One that is still behind the divider after that has no
         /// room in the menu bar, and opening the divider again would not change it.
         public var released: Set<CGWindowID>
+        /// False on macOS 27: an item out of sight is still listed at some place in the bar, often on top of the closed
+        /// divider, so its place does not say which side of it the item is on.
+        public var placesKnown: Bool
+        /// Items there were at the previous look. Only used where places are not known.
+        public var seen: Set<CGWindowID>
 
         public init(items: [MenuBarItem], stored: [String: Placement], notched: Bool, divider: Divider,
-                    iconVisible: Bool, lastVisible: Set<String>, released: Set<CGWindowID> = []) {
+                    iconVisible: Bool, lastVisible: Set<String>, released: Set<CGWindowID> = [], placesKnown: Bool = true, seen: Set<CGWindowID> = []) {
             self.items = items
             self.stored = stored
             self.notched = notched
@@ -34,6 +39,13 @@ public enum Reconcile {
             self.iconVisible = iconVisible
             self.lastVisible = lastVisible
             self.released = released
+            self.placesKnown = placesKnown
+            self.seen = seen
+        }
+
+        /// Whether the divider, closed at `d`, holds this item out of sight.
+        func isBehind(_ item: MenuBarItem, _ d: CGRect) -> Bool {
+            item.frame.maxX <= d.minX + 1 || (!placesKnown && item.state == .hidden)
         }
     }
 
@@ -61,10 +73,12 @@ public enum Reconcile {
 
         // Behind a closed divider but meant for the menu bar.
         if case .closed(let d) = look.divider {
-            let out = look.items.filter { $0.frame.maxX <= d.minX + 1 && !keptOut($0) && !$0.isImmovable }
+            let out = look.items.filter { look.isBehind($0, d) && !keptOut($0) && !$0.isImmovable }
             if look.notched {
                 // An app that restarted: macOS puts its item at the far left, behind the divider.
-                steps += out.filter { look.lastVisible.contains($0.key) }.map { .untuck($0.windowID) }
+                // On macOS 27 an app with long menus also pushes items out of sight for a while; those come back by
+                // themselves and are not dragged (that takes the real pointer). A restarted app's item is a new one.
+                steps += out.filter { look.lastVisible.contains($0.key) && ($0.frame.maxX <= d.minX + 1 || !look.seen.contains($0.windowID)) }.map { .untuck($0.windowID) }
             } else if out.contains(where: { !look.released.contains($0.windowID) }) {
                 // On an external display Spill stands aside. The items are not dragged out one by one, which
                 // shuffled them: the divider opens and they are where they were. Hidden ones go straight back.
@@ -98,7 +112,7 @@ public enum Reconcile {
         guard !tucked.isEmpty else { return false }
         switch look.divider {
         case .missing, .open: return true
-        case .closed(let d): return tucked.contains { $0.state != .visible && $0.frame.minX > 0 && $0.frame.minX >= d.maxX - 1 }
+        case .closed(let d): return tucked.contains { !look.isBehind($0, d) && $0.state != .visible && $0.frame.minX > 0 && $0.frame.minX >= d.maxX - 1 }
         }
     }
 }

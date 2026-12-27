@@ -5,6 +5,8 @@
 - **A Hidden item set to Spill on an external display shows up there.** Items set to Spill stay in the menu bar while the Mac works on a display without a notch, but one that had been Hidden stayed out of sight until the display was unplugged.
 - **On macOS 27 the panel no longer opens by itself when Spill moves its icon.** Spill took its own move for a click on the notch, and the open panel then blocked the moves that followed.
 - **The menu bar is put right sooner after a display is connected.** If the panel had just been open, Spill waited for its next regular look, a few seconds longer than needed.
+- **Clicks and choices made while Spill is moving items are no longer lost.** Opening an item or choosing its place during those seconds did nothing; now it happens as soon as the move is done.
+- **On macOS 27, tucked items come out on an external display every time.** Some stayed out of sight, because macOS 27 reports their place differently.
 
 ## 0.4.0 (2026-12-27)
 

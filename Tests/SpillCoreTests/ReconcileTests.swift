@@ -48,6 +48,25 @@ final class ReconcileTests: XCTestCase {
         XCTAssertEqual(Reconcile.plan(look([fan, keel, wechat], stored, divider: closedDivider)), [.tuck([])])
     }
 
+    // macOS 27, as measured there: the divider closed at 305–937, a tucked item listed at 533. Plugged into an external
+    // display it must come out all the same, and on the notch it counts as tucked.
+    func testAnItemListedOnTopOfTheClosedDividerIsBehindIt() {
+        let wide = Reconcile.Divider.closed(CGRect(x: 305, y: 0, width: 632, height: 30)), cqx = item(1, "cqx", x: 533, state: .hidden)
+        var l = look([cqx], [cqx.key: .spill], notched: false, divider: wide)
+        l.placesKnown = false
+        XCTAssertEqual(Reconcile.plan(l), [.release])
+        l.released = [1]
+        XCTAssertEqual(Reconcile.plan(l), [], "no room: not tried again and again")
+        l.notched = true; l.released = []
+        XCTAssertEqual(Reconcile.plan(l), [])
+        // Pushed out by a long app menu on the notch: it comes back by itself, no dragging.
+        l.stored = [cqx.key: .menuBar]; l.lastVisible = [cqx.key]; l.seen = [1]
+        XCTAssertEqual(Reconcile.plan(l), [])
+        // Its app restarted and the new item ended up behind the divider: that one is brought back.
+        l.seen = [7]
+        XCTAssertEqual(Reconcile.plan(l), [.untuck(1)])
+    }
+
     // An app restarted and its tucked item came back in view.
     func testTuckedItemBackInViewIsTucked() {
         let keel = item(1, "keel", x: 880, state: .visible)

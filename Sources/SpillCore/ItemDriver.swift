@@ -59,7 +59,9 @@ public final class ItemDriver {
     private var tempShown: TempShown?
     private var watchTimer: Timer?
     private var liveTaps: [EventTap] = []
-    private var busy = false
+    /// One move at a time.
+    private let turns = Turns()
+    private let patience: Duration = .seconds(15)
 
     /// When Spill last sent a mouse event of its own. Global event monitors see these too, so Spill's own
     /// drag watcher uses this to tell them from the user's.
@@ -77,9 +79,8 @@ public final class ItemDriver {
 
     public func activate(windowID: CGWindowID, button: CGMouseButton = .left) async -> Outcome {
         guard AXIsProcessTrusted() else { return .needsAccessibility }
-        guard !busy else { return .failed }
-        busy = true
-        defer { busy = false }
+        guard await turns.take(within: patience) else { return .failed }
+        defer { turns.give() }
 
         if let t = tempShown, t.windowID != windowID { await rehide() }
 
@@ -160,9 +161,8 @@ public final class ItemDriver {
     /// Moves an item out of the menu bar, left of the divider. The divider is opened for a moment so
     /// there is somewhere on screen to drop it.
     public func tuck(windowID: CGWindowID) async -> Bool {
-        guard AXIsProcessTrusted(), !busy else { return false }
-        busy = true
-        defer { busy = false }
+        guard AXIsProcessTrusted(), await turns.take(within: patience) else { return false }
+        defer { turns.give() }
         if let t = tempShown, t.windowID != windowID { await rehide() }
         return await tuckNow(windowID)
     }
@@ -206,9 +206,8 @@ public final class ItemDriver {
     /// Brings a tucked item back into the menu bar for good (it takes the place of whatever macOS has room for).
     /// `before` is the item it used to sit left of; it goes back there when that item is in view and there is room.
     public func untuck(windowID: CGWindowID, before: CGWindowID? = nil) async -> Bool {
-        guard AXIsProcessTrusted(), !busy else { return false }
-        busy = true
-        defer { busy = false }
+        guard AXIsProcessTrusted(), await turns.take(within: patience) else { return false }
+        defer { turns.give() }
         if let t = tempShown, t.windowID == windowID { tempShown = nil; watchTimer?.invalidate(); watchTimer = nil }
         await settle()
         let items = Enumerator.items()
@@ -259,9 +258,8 @@ public final class ItemDriver {
 
     /// Moves an item that is in view to just left of another one.
     public func place(_ item: MenuBarItem, leftOf target: CGWindowID) async -> Bool {
-        guard AXIsProcessTrusted(), !busy else { return false }
-        busy = true
-        defer { busy = false }
+        guard AXIsProcessTrusted(), await turns.take(within: patience) else { return false }
+        defer { turns.give() }
         log("putting \(item.displayName) back in its place")
         return await move(item, to: .leftOf(target))
     }
@@ -269,9 +267,8 @@ public final class ItemDriver {
     /// Puts Spill's icon in the last slot before the notch: left of the first visible item that leaves room for it.
     /// Returns false when it could not be placed.
     public func placeIcon(iconWindowID: CGWindowID) async -> Bool {
-        guard AXIsProcessTrusted(), !busy else { return false }
-        busy = true
-        defer { busy = false }
+        guard AXIsProcessTrusted(), await turns.take(within: patience) else { return false }
+        defer { turns.give() }
         await settle()
         guard let iconFrame = Self.frame(of: iconWindowID) else { return false }
         let items = Enumerator.items()
@@ -334,9 +331,9 @@ public final class ItemDriver {
 
     /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
     public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
-        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen else { return false }
-        busy = true
-        defer { busy = false }
+        guard AXIsProcessTrusted(), await turns.take(within: patience) else { return false }
+        defer { turns.give() }
+        guard let divider, divider.isOpen else { return false }
         // A new item's window belongs to Control Center on macOS 26 and shows up a moment after the item does.
         guard await waitUntil({ divider.windowID.flatMap(Self.frame(of:)) != nil }, timeout: .seconds(3)),
               let did = divider.windowID, let f = Self.frame(of: did) else {
@@ -429,7 +426,7 @@ public final class ItemDriver {
     }
 
     private func checkInterface() async {
-        guard var t = tempShown, !busy else { return }
+        guard var t = tempShown, !turns.isTaken else { return }
         if NSEvent.pressedMouseButtons != 0 { return }
         // Only a menu or a popover hanging from the menu bar keeps the item in view. A regular app window
         // (an app that opens its main window on click) does not: the item goes back as soon as it is clicked.
@@ -451,9 +448,9 @@ public final class ItemDriver {
         let neverOpened = !t.sawInterface && now.timeIntervalSince(t.shownAt) > 2
         let tooLong = now.timeIntervalSince(t.shownAt) > 600
         if closedLongEnough || neverOpened || tooLong {
-            busy = true
+            guard turns.takeNow() else { return }
+            defer { turns.give() }
             await rehide()
-            busy = false
         }
     }
 

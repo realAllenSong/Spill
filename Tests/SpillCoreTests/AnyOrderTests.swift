@@ -14,22 +14,25 @@ private struct Bar {
     var lastVisible: Set<String> = []
     var released: Set<CGWindowID> = []
     var nextID: CGWindowID = 100
+    /// macOS 27: what is out of sight is listed at places on top of the closed divider.
+    var placesKnown = true
+    var seen: Set<CGWindowID> = []
 
     func out(_ item: Item) -> Bool { item.behind && closed == true }
 
     var look: Reconcile.Look {
         let list = items.enumerated().map { i, item in
-            let x: CGFloat = out(item) ? CGFloat(-4500 - 40 * i) : CGFloat(900 + 40 * i)
+            let x: CGFloat = out(item) ? (placesKnown ? CGFloat(-4500 - 40 * i) : CGFloat(533 + 44 * i)) : CGFloat(900 + 40 * i)
             return MenuBarItem(windowID: item.id, pid: 1, app: item.name, bundleID: item.name, identifier: nil,
                                frame: CGRect(x: item.behind && !out(item) ? CGFloat(700 - 40 * i) : x, y: 0, width: 38, height: 33),
                                isOnScreen: !out(item), state: out(item) ? .hidden : .visible)
         }
         let divider: Reconcile.Divider = switch closed {
         case nil: .missing
-        case true?: .closed(CGRect(x: -4400, y: 0, width: 5016, height: 33))
+        case true?: .closed(placesKnown ? CGRect(x: -4400, y: 0, width: 5016, height: 33) : CGRect(x: 305, y: 0, width: 560, height: 33))
         case false?: .open(CGRect(x: 850, y: 0, width: 8, height: 33))
         }
-        return Reconcile.Look(items: list, stored: stored, notched: notched, divider: divider, iconVisible: iconVisible, lastVisible: lastVisible, released: released)
+        return Reconcile.Look(items: list, stored: stored, notched: notched, divider: divider, iconVisible: iconVisible, lastVisible: lastVisible, released: released, placesKnown: placesKnown, seen: seen)
     }
 
     func key(_ item: Item) -> String { look.items.first { $0.windowID == item.id }!.key }
@@ -58,6 +61,7 @@ private struct Bar {
             if plan.isEmpty { return round }
             plan.forEach { apply($0) }
             lastVisible = Set(items.filter { !out($0) }.map { key($0) })
+            seen = Set(items.map(\.id))
         }
         return nil
     }
@@ -69,6 +73,7 @@ final class AnyOrderTests: XCTestCase {
     func testAnyOrderOfEventsEndsWhereTheUserPutThings() {
         for seed in UInt64(1)...300 {
             var rng = SeededRandom(seed: seed), bar = Bar(items: (1...6).map { .init(id: CGWindowID($0), name: "app\($0)", behind: false) }), story: [String] = []
+            bar.placesKnown = seed % 2 == 0
             for _ in 0..<40 {
                 let i = Int.random(in: 0..<max(1, bar.items.count), using: &rng)
                 switch Int.random(in: 0..<7, using: &rng) {

@@ -4,12 +4,16 @@
   "en": [
    "A Hidden item set to Spill on an external display shows up there.",
    "On macOS 27 the panel no longer opens by itself when Spill moves its icon.",
-   "The menu bar is put right sooner after a display is connected."
+   "The menu bar is put right sooner after a display is connected.",
+   "Clicks and choices made while Spill is moving items are no longer lost.",
+   "On macOS 27, tucked items come out on an external display every time."
   ],
   "zh": [
    "接着外接屏时，把“隐藏”的图标改成“收进 Spill”，它会马上出现在菜单栏里。",
    "macOS 27 上，Spill 移动自己的图标时，面板不会再自己弹出来。",
-   "接上显示器后，菜单栏更快整理好。"
+   "接上显示器后，菜单栏更快整理好。",
+   "Spill 正在移动图标时，你的点击和选择不会再丢。",
+   "macOS 27 上，接外接屏时收起来的图标每次都会出来。"
   ]
  },
  {
