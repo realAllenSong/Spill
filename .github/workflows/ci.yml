@@ -17,5 +17,7 @@ jobs:
         run: swift --version
       - name: Unit tests
         run: swift test
+      - name: Script tests
+        run: python3 -m unittest scripts/test_soak.py scripts/test_cla.py
       - name: Release build
         run: swift build -c release --product Spill

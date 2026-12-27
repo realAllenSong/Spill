@@ -1,39 +1,43 @@
-# Asks every outside contributor to sign CLA.md before a pull request can be merged, and records
-# signatures in signatures/cla.json on the cla-signatures branch. Runs on pull_request_target
-# without checking out the pull request's code.
+# Has everyone who wrote a pull request signed CLA.md? scripts/cla.py looks at all open pull requests, asks for missing
+# signatures and keeps them in signatures/cla.json on the cla-signatures branch.
+# Not on pull_request_target: GitHub blocks that on public repositories since 2026-12-02. These events need no exception.
+# The script always comes from main; nothing from a pull request is checked out.
 name: CLA
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested, completed]
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened, closed, synchronize]
+  schedule:
+    - cron: "23 * * * *"    # catches a pull request whose CI waits for approval
+  workflow_dispatch:
 
-permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  statuses: write
+permissions: {}
+
+# A waiting run may be replaced by a newer one: each looks at everything.
+concurrency:
+  group: cla
 
 jobs:
-  CLAAssistant:
+  cla:
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       (contains(github.event.comment.body, 'sign the CLA') || github.event.comment.body == 'recheck'))
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # the signature file
+      pull-requests: write   # the comment
+      statuses: write        # the CLA status
     steps:
-      - name: CLA Assistant
-        if: (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA') || github.event_name == 'pull_request_target'
-        # v2.6.1
-        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v7
         with:
-          path-to-signatures: signatures/cla.json
-          path-to-document: https://github.com/realAllenSong/Spill/blob/main/CLA.md
-          branch: cla-signatures
-          allowlist: realAllenSong,dependabot[bot],github-actions[bot]
-          create-file-commit-message: Create the CLA signature file
-          signed-commit-message: "$contributorName signed the CLA in #$pullRequestNo"
-          custom-notsigned-prcomment: >-
-            Thanks for your pull request. Before it can be merged, please read the
-            [Contributor License Agreement](https://github.com/realAllenSong/Spill/blob/main/CLA.md)
-            and sign it by posting the comment below. You only sign once.
-          custom-allsigned-prcomment: All contributors have signed the CLA. Thank you.
+          ref: main
+          persist-credentials: false
+      - run: python3 scripts/cla.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
